@@ -3018,6 +3018,301 @@ function aggiornaVizi(dt){
  const apri=()=>{if(attivo)p.hidden=!p.hidden};b.addEventListener('click',apri);addEventListener('keydown',e=>{if(e.code==='KeyZ')apri();const k=Object.keys(VIZI)[['Digit1','Digit2','Digit3'].indexOf(e.code)];if(k&&!p.hidden)usaVizio(k)});
  const s=document.createElement('style');s.textContent='#bVz{position:fixed;top:8px;left:212px;width:44px;height:44px;display:block!important;font-size:20px;z-index:5}#vz{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);display:flex;gap:8px;z-index:30}#vz[hidden]{display:none}#vz button{font:700 16px system-ui;padding:14px 16px;border-radius:14px;border:0;background:#f5c878;color:#1a0b20;white-space:nowrap}@media (orientation:portrait){#bVz{left:208px}}@media (min-width:1000px) and (min-height:600px){#bVz{left:252px}}@media (orientation:landscape) and (max-height:380px){#bVz{left:194px}}';document.head.append(s)}
 
+/* sa_piedi: a piedi pesanti, niente arrampicata */
+{
+appigli.length=0;grigliaA.clear();lanci.length=0;tuffo=function(){};
+
+/* salto piccolo e pesante (sulla Luna resta alto) */
+const salta0=salta;salta=function(){const t=eroe.terra||eroe.coyote>0;salta0();
+  if(t&&eroe.v.y===7.6&&!inLuna){eroe.v.y=5.3;eroe.v.x*=.9;eroe.v.z*=.9}};
+
+/* fiato, inerzia, cadute */
+eroe.fiato=100;
+const barraF=document.createElement('div');barraF.id='fiato';barraF.innerHTML='<i></i>';($('armatura')||$('vita')).after(barraF);
+{const s=document.createElement('style');s.textContent='#fiato{position:fixed;left:12px;top:72px;width:130px;height:6px;background:#000a;border:2px solid #000;border-radius:2px;overflow:hidden}#fiato i{display:block;height:100%;width:100%;background:#7cd0ff}#hud #fiato{position:relative;left:0;top:0}@media (max-width:700px),(max-height:500px){#hud #fiato{width:112px}}';document.head.append(s)}
+const eroe0=aggiornaEroe;aggiornaEroe=function(dt){const e=eroe,vx=e.v.x,vz=e.v.z,terra=e.terra,mossa=e.mossa,quota=e.quota,vita=e.vita,shift=[tasti.ShiftLeft,tasti.ShiftRight];
+  if(e.sfiatato){e.sprint=false;e.spinta=-1e9;tasti.ShiftLeft=tasti.ShiftRight=false}
+  eroe0(dt);[tasti.ShiftLeft,tasti.ShiftRight]=shift;
+  if(!e.cavallo&&!mossa&&!e.mossa&&!e.guida&&e.schiva<=0){   // si parte, si frena e si gira con peso
+    const parte=Math.hypot(e.v.x,e.v.z)>Math.hypot(vx,vz),q=(1-Math.exp(-dt*(terra?(parte?3:5):1)))/(1-Math.exp(-dt*(terra?9:3.5))),
+      nx=vx+(e.v.x-vx)*q,nz=vz+(e.v.z-vz)*q;
+    e.p.x+=(nx-e.v.x)*dt;e.p.z+=(nz-e.v.z)*dt;e.v.x=nx;e.v.z=nz;urti(e.p,.42)}
+  if(!e.cavallo&&!mossa&&!terra&&e.terra&&!inLuna){const h=quota-e.p.y;e.vita=vita;if(h>2.2){e.vita-=(h-2.2)*12;e.quiete=0}}
+  const corre=!e.cavallo&&e.corsa&&Math.hypot(e.v.x,e.v.z)>4.8;
+  e.fiato=clamp(e.fiato+(corre?-13:18)*dt,0,100);
+  if(e.fiato<=0){e.sfiatato=true;dici('Hai il fiatone: rallenta',1.6)}else if(e.fiato>30)e.sfiatato=false;
+  barraF.firstChild.style.width=e.fiato+'%';barraF.firstChild.style.background=e.sfiatato?'#ff8a3c':'#7cd0ff'};
+
+/* telecamera: bassa dietro la spalla, mai dentro i muri, torna dietro quando cammini */
+dist=4.8;pitch=.2;let camD=4.8;
+const vuoto_=(x,y,z)=>![[0,0],[.22,0],[-.22,0],[0,.22],[0,-.22]].some(([a,b])=>dentro(x+a,y,z+b));
+const inquadra0=inquadra;inquadra=function(dt){
+  const e=eroe,mia=()=>!viaggio&&!aquila&&!(panorama>0)&&!e.cavallo&&!scena3&&!prima3&&lente<.05;
+  if(mia()&&!e.dialogo&&Math.hypot(e.v.x,e.v.z)>1&&performance.now()-toccato>1200){
+    const d=Math.atan2(Math.sin(e.dir-yaw),Math.cos(e.dir-yaw));if(Math.abs(d)<2.4){yaw+=d*Math.min(1,dt*1.4);pitch+=(.2-pitch)*Math.min(1,dt)}}
+  inquadra0(dt);if(!mia())return;
+  const dir=V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)),testa=V(e.p.x,e.p.y+1.6,e.p.z),
+    spalla=V(testa.x+Math.cos(yaw)*.38,testa.y,testa.z-Math.sin(yaw)*.38),perno=vuoto_(spalla.x,spalla.y,spalla.z)?spalla:testa,
+    punto_=t=>{const p=perno.clone().addScaledVector(dir,t);p.y=Math.max(p.y,e.p.y+.35);return p},
+    vicino=e.vicino||0,lontano=dist+(Math.min(dist,2.3)-dist)*vicino;
+  let d=lontano;for(let t=.1;t<=lontano+.15;t+=.1){const p=punto_(t);if(!vuoto_(p.x,p.y,p.z)){d=Math.max(0,t-.2);break}}
+  camD=d<camD?d:camD+(d-camD)*Math.min(1,dt*5);
+  cam.position.copy(punto_(camD));if(P)P.g.visible=camD>.8;
+  cam.lookAt(e.dialogo?perno.clone().lerp(V(e.dialogo.p.x,e.dialogo.p.y+1.5,e.dialogo.p.z),.45*vicino):camD<.3?perno.clone().sub(dir):perno.clone().setY(perno.y-.45))};
+
+/* obiettivi a terra, fuori dai muri e non chiusi in un recinto */
+const ostruito=(x,z,r,h)=>muriVicini(x,z).some(m=>m.h>h&&m.y0<1.7&&x>m.x0-r&&x<m.x1+r&&z>m.z0-r&&z<m.z1+r);
+function aperto(x,z){const S=.7,coda=[[0,0]],visti=new Set(['0,0']);
+  for(let i=0;i<coda.length;i++){const[a,b]=coda[i];if(Math.hypot(a,b)*S>18)return true;
+    for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1]]){const c=a+u,d=b+v,k=c+','+d;if(!visti.has(k)){visti.add(k);if(!ostruito(x+c*S,z+d*S,.4,1.2))coda.push([c,d])}}}
+  return false}
+function aTerra(x,z){for(let r=0;r<40;r+=.5)for(let k=0,n=r?24:1;k<n;k++){const a=k/n*6.283,u=x+Math.sin(a)*r,w=z+Math.cos(a)*r;
+    if(!ostruito(u,w,.8,.45)&&aperto(u,w))return[u,w]}return[x,z]}
+const cosa0=cosa;cosa=function(tipo,x,y,z){[x,z]=aTerra(x,z);cosa0(tipo,x,suolo({x,y:0,z}),z)};
+
+// anche le guardie a terra non nascono dentro i muri
+const guardia0=guardia;guardia=function(x,z,o={}){
+  if(!o.y&&ostruito(x,z,.45,.45)){const[u,w]=aTerra(x,z);if(o.x2!==undefined)o={...o,x2:o.x2+u-x,z2:o.z2+w-z};x=u;z=w}return guardia0(x,z,o)};
+
+/* testi senza tetti né arrampicate (le voci vecchie di quelle battute si spengono) */
+const testi={'Il ritorno':['Alexandru è appena tornato in città. Vai ai piedi della Torre Civica e guardati intorno.',{2:'Vado sotto la Torre Civica e do un’occhiata.'}],
+  'I conti che non tornano':['Gabriele ha scoperto le carte false di Sarchi. Recupera le tre chiavette nascoste in centro.',{1:'Le prove stanno in tre chiavette, nascoste in giro per il centro. Vado io.'}],
+  'La notte dello stadio':['Il server di Sarchi è al Palazzo M. Prendi i tre dischi lì attorno senza farti vedere.',{0:'I dischi sono al Palazzo M. Lì attorno è pieno di gente sua.',1:'State indietro. Passo piano, senza farmi vedere.'}],
+  'Il treno delle sette':['Sarchi spedisce le carte vere col treno. Vai a Latina Scalo, raggiungi il treno e prendi la valigetta.'],
+  'Il messaggio':['Da solo: c’è una lettera di Sarchi in centro. Prendila.'],
+  'Il piano del Palazzo M':['Da solo: recupera le tre chiavette in centro.']};
+MISSIONI.forEach((m,n)=>{const t=testi[m.nome];if(!t)return;m.testo=t[0];for(const[i,f]of Object.entries(t[1]||{})){m.parole[i][1]=f;Object.defineProperty(suoni,n+'_'+i,{set(){},get(){}})}});
+$('aiuto').textContent=$('aiuto').textContent.replace(' · G tuffo nel fieno','');
+
+/* un pugno a un passante: va a terra e poi si rialza (niente più borseggio) */
+ICONE.borsa=ICONE.pugno;
+ruba=function(g){g.derubato=true;g.ko=3;const dx=g.p.x-eroe.p.x,dz=g.p.z-eroe.p.z,l=Math.hypot(dx,dz)||1;
+  eroe.att=.35;eroe.cd=.45;eroe.stile=0;P.stile=0;eroe.dir=Math.atan2(-dx,-dz);g.dir=Math.atan2(dx,dz);
+  g.p.x+=dx/l*.5;g.p.z+=dz/l*.5;urti(g.p,.4,.1);if(g.detto){g.c.g.remove(g.detto);g.detto=null}suonoColpo('carne')};
+const gente0=aggiornaGente;aggiornaGente=function(g,dt){
+  if(!(g.ko>0))return gente0(g,dt);
+  g.ko-=dt;const t=3-g.ko,giu=clamp(Math.min(t/.35,g.ko/.8),0,1);
+  g.c.g.visible=true;anima(g.c,dt,0,0,false,'');g.c.g.rotation.set(giu*1.5,g.dir,0,'YXZ');g.c.g.position.set(g.p.x,g.p.y+giu*.15,g.p.z);
+  if(g.ko<=0){g.c.g.rotation.set(0,g.dir,0);g.derubato=false;g.scosso=true}};
+const passo0=passoGioco;passoGioco=function(dt){passo0(dt);const a=$('azione');if(a.textContent==='Clic 💰')a.textContent='Clic 👊'};
+}
+/* ---------- auto "pesanti": guida, urti, danni e telecamera ---------- */
+const saPasso=(a,b,q,dt)=>a+(b-a)*(1-Math.exp(-q*dt));
+const saTela=tela(64,64,g=>{const r=g.createRadialGradient(32,32,2,32,32,30);r.addColorStop(0,'#fff');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(0,0,64,64)});
+const saSbuffi=Array.from({length:48},()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:saTela,transparent:true,depthWrite:false}));s.visible=false;scena.add(s);return s});
+function saSbuffo(p,colore,grande,vita,fiamma){const s=saSbuffi.find(s=>!s.visible);if(!s)return;s.visible=true;s.eta=0;s.vita=vita;s.grande=grande;s.material.color.set(colore);
+  s.material.blending=fiamma?THREE.AdditiveBlending:THREE.NormalBlending;s.position.set(p.x+(Math.random()-.5)*.6,p.y,p.z+(Math.random()-.5)*.6)}
+
+// la carrozzeria sta in un gruppo a parte: si inclina senza alzare le ruote
+function saScocca(h){if(h.scocca)return h.scocca;const s=new THREE.Group();s.position.y=.6;
+  for(const m of[...h.g.children])if(!h.ruote.includes(m)){m.position.y-=.6;s.add(m)}h.g.add(s);return h.scocca=s}
+const saMonta=monta;
+monta=h=>{saScocca(h);Object.assign(h,{pedale:0,gira:0,rollio:0,becco:0,vr:0,vb:0,spx:0,spz:0,spw:0,danni:h.danni||0});saCam=null;
+  h.casa||=h.tipo==='libera'?{x:h.p.x,z:h.p.z,dir:h.g.rotation.y}:null;h.dir=h.g.rotation.y;saMonta(h)};
+const saScendi=scendi;
+scendi=()=>{const h=eroe.cavallo;h.spx=eroe.v.x*.6;h.spz=eroe.v.z*.6;h.spw=0;h.sterzo=0;h.scocca?.rotation.set(0,0,0);h.g.rotation.set(0,h.dir,0);saScendi()};
+// le auto che servono alla missione fumano ma non prendono fuoco
+function saDanno(h,n){if(h.fuoco!==undefined)return;const protetta=h.tipo==='sarchi'||alleati.some(a=>a.inBraccio);
+  h.danni=Math.min(protetta?90:100,(h.danni||0)+n);if(h.danni>=100){h.fuoco=0;dici('L’auto prende fuoco! Scappa!',2.5)}}
+function saBotto(h,forza,p){if(forza<4)return;scossa=Math.max(scossa,Math.min(.6,forza*.028));tono(85,.3,'square',Math.min(.3,forza*.015),35);
+  if(forza>7){scintille(V(p.x,p.y+.7,p.z),matScintilla,8);saDanno(h,(forza-6)*1.6)}}
+
+// urto con le altre auto: la spinta si divide a metà (pesano uguale)
+function saAltre(h){
+  const e=eroe,fx=-Math.sin(h.dir),fz=-Math.cos(h.dir);
+  for(const o of[...cavalli,...traffico]){const p=o.g.position;if(o===h||!o.g.visible||Math.hypot(p.x-e.p.x,p.z-e.p.z)>6)continue;
+    const ox=-Math.sin(o.g.rotation.y),oz=-Math.cos(o.g.rotation.y),va=o.s&&!(o.urtato>0)?Math.abs(o.v):0;
+    for(const i of[1.2,-1.2])for(const j of[1.2,-1.2]){
+      const dx=e.p.x+fx*i-p.x-ox*j,dz=e.p.z+fz*i-p.z-oz*j,d=Math.hypot(dx,dz);if(d>=1.9||d<.01)continue;
+      const nx=dx/d,nz=dz/d,dentro_=1.9-d,vn=(e.v.x-(o.spx||0)-ox*va)*nx+(e.v.z-(o.spz||0)-oz*va)*nz;
+      e.p.x+=nx*dentro_*.6;e.p.z+=nz*dentro_*.6;
+      if(o.s){o.scx=(o.scx||0)-nx*dentro_*.4;o.scz=(o.scz||0)-nz*dentro_*.4}else{p.x-=nx*dentro_*.4;p.z-=nz*dentro_*.4}
+      if(vn>=0)continue;const J=-vn*.67;
+      e.v.x+=nx*J;e.v.z+=nz*J;o.spx=(o.spx||0)-nx*J;o.spz=(o.spz||0)-nz*J;
+      o.spw=clamp((o.spw||0)+(oz*nx-ox*nz)*j*J*.12,-4,4);h.gira=clamp(h.gira+(fz*nx-fx*nz)*i*J*.08,-3,3);
+      if(o.s)o.urtato=4;else{o.casa||=o.tipo==='libera'?{x:p.x,z:p.z,dir:o.g.rotation.y}:null;if(-vn>9)o.danni=Math.min(80,(o.danni||0)-vn)}
+      saBotto(h,-vn,V(e.p.x-nx,e.p.y,e.p.z-nz))}}
+}
+
+guida=dt=>{
+  const e=eroe,h=e.cavallo,k=(a,b)=>(tasti[a]||tasti[b]?1:0),vitale=vitaMax();
+  const sx=clamp((leva.x+k('KeyD','ArrowRight')-k('KeyA','ArrowLeft'))*1.25,-1,1),gas=clamp((k('KeyW','ArrowUp')-k('KeyS','ArrowDown')-leva.y)*1.25,-1,1);
+  const mano=frenoMano||!!tasti.Space,boost=e.sprint||tasti.ShiftLeft||tasti.ShiftRight;
+  const max=27*turbo()*(boost?1.3:1)*(h.fuoco!==undefined?.35:h.danni>70?.75:1);
+  h.sterzo=saPasso(h.sterzo||0,sx,Math.abs(sx)>Math.abs(h.sterzo||0)?5:8,dt);
+  h.pedale=Math.abs(gas)<.1?0:saPasso(Math.sign(gas)===Math.sign(h.pedale)?h.pedale:0,gas,3.5,dt);   // il piede affonda piano
+  let av=-e.v.x*Math.sin(h.dir)-e.v.z*Math.cos(h.dir);const prima_=av,q=h.pedale;
+  // lo sterzo si chiude con la velocità, e l'auto non gira di scatto
+  let vuole=-h.sterzo*av/2.8*Math.tan(.6/(1+Math.abs(av)/14));
+  if(mano)vuole*=1.8;else vuole=clamp(vuole,-22/Math.max(8,Math.abs(av)),22/Math.max(8,Math.abs(av)));
+  h.gira=saPasso(h.gira||0,vuole,mano?3:6,dt);h.dir+=h.gira*dt;
+  const fx=-Math.sin(h.dir),fz=-Math.cos(h.dir),rx=-fz,rz=fx;
+  av=e.v.x*fx+e.v.z*fz;let lat=e.v.x*rx+e.v.z*rz;
+  if(q>0)av+=(av<-.5?24:av<max?14*(1-.65*Math.max(0,av)/max):0)*q*dt;
+  else if(q<0)av=av>.5?Math.max(0,av+26*q*dt):Math.max(-9,av+7*q*dt);
+  else av-=Math.sign(av)*Math.min(Math.abs(av),(1.5+av*av*.008)*dt);
+  if(av>max)av+=(max-av)*Math.min(1,dt*1.5);
+  if(mano)av*=Math.exp(-.8*dt);
+  const resta=lat*Math.exp(-(mano?.9:6)*dt);if(!mano)av+=Math.sign(av)*Math.abs(lat-resta)*.35;lat=resta;
+  e.v.set(fx*av+rx*lat,0,fz*av+rz*lat);
+  const passi=Math.max(1,Math.ceil(Math.hypot(e.v.x,e.v.z)*dt/.5));
+  for(let n=0;n<passi;n++){
+    e.p.addScaledVector(e.v,dt/passi);
+    // muri: si controllano muso e coda, e si rimbalza
+    for(const d of[1.3,-1.3]){const gx=-Math.sin(h.dir)*d,gz=-Math.cos(h.dir)*d,p=V(e.p.x+gx,e.p.y,e.p.z+gz),x=p.x,z=p.z,t=urti(p,.95);if(!t)continue;
+      e.p.x+=p.x-x;e.p.z+=p.z-z;const vn=e.v.x*t.nx+e.v.z*t.nz;if(vn>=0)continue;
+      e.v.x-=t.nx*vn*1.35;e.v.z-=t.nz*vn*1.35;if(vn<-4){e.v.multiplyScalar(.85);h.pedale=0}
+      h.gira=clamp(h.gira-(gz*t.nx-gx*t.nz)*vn*.07,-3,3);saBotto(h,-vn,p)}
+    saAltre(h);
+  }
+  e.p.x=clamp(e.p.x,MONDO.x0,MONDO.x1);e.p.z=clamp(e.p.z,MONDO.z0,MONDO.z1);
+  const vel=Math.hypot(e.v.x,e.v.z);
+  // passanti urtati: cadono e poi si rialzano
+  clacsonT-=dt;
+  if(vel>4)for(const g of gente){if(g.atterrato>0||!g.c.g.visible||Math.hypot(g.p.x-e.p.x-fx*Math.sign(av),g.p.z-e.p.z-fz*Math.sign(av))>1.6)continue;
+    g.atterrato=3;g.p.x+=e.v.x*.15;g.p.z+=e.v.z*.15;urti(g.p,.4,.1);tono(110,.2,'sine',.35,50);window.reato?.(1);
+    if(clacsonT<=0){clacsonT=2;dici('Hai investito un passante!',1.8)}}
+  if((Math.abs(lat)>3.5||mano&&vel>8)&&Math.random()<dt*30){saSbuffo(V(e.p.x-fx*1.5,e.p.y+.25,e.p.z-fz*1.5),0xd8d8d8,1,1);if(Math.random()<.2)fruscio(.15,.08,1800)}
+  // peso: rollio in curva, beccheggio quando freni o acceleri
+  h.vr+=((clamp(-av*h.gira*.004,-.09,.09)-h.rollio)*70-h.vr*9)*dt;h.rollio+=h.vr*dt;
+  h.vb+=((clamp((av-prima_)/dt*.004,-.07,.05)-h.becco)*70-h.vb*9)*dt;h.becco+=h.vb*dt;
+  e.p.y=suolo(e.p);e.terra=true;e.quota=e.p.y;e.dir=h.dir;e.corsa=av>18;e.para=false;e.appeso=e.mossa=null;e.nascosto=e.seduto=e.folla=e.giu=false;
+  e.quiete+=dt;if(e.quiete>5&&e.vita<vitale)e.vita=Math.min(vitale,e.vita+dt*9);
+  h.av=av;
+};
+
+cavalca=dt=>{
+  const h=eroe.cavallo;P.g.visible=!h;if(!h)return;const v=Math.hypot(eroe.v.x,eroe.v.z),av=h.av||0;
+  h.p.copy(eroe.p);h.g.rotation.set(0,h.dir,0,'YXZ');saScocca(h).rotation.set(h.becco||0,0,h.rollio||0);
+  h.ruote.forEach((r,i)=>{r.rotation.x-=av*dt/.39;if(i<2)r.rotation.y=-(h.sterzo||0)*.45});
+  if((motore-=dt)<=0){motore=.09;tono(70+v*9,.13,'sine',.02+Math.min(.025,v*.001),68+v*8.6)}
+};
+
+// telecamera dietro e bassa: segue con ritardo, si allarga con la velocità, si ferma davanti ai muri
+let saCam=null;
+const saInquadra=inquadra;
+inquadra=dt=>{
+  const h=eroe.cavallo;
+  if(!h||viaggio||panorama>0||scena3){saCam=null;return saInquadra(dt)}
+  const v=Math.hypot(eroe.v.x,eroe.v.z),libera=performance.now()-toccato<1200;
+  saCam||={yaw:h.dir,d:6};
+  if(!libera){yaw+=angolo(h.dir-yaw)*(1-Math.exp(-dt*(v>2?4:1.5)));pitch=saPasso(pitch,.17,3,dt)}
+  saCam.yaw+=angolo(yaw-saCam.yaw)*(1-Math.exp(-dt*(libera?14:5)));
+  saCam.d=saPasso(saCam.d,5.8+Math.min(v,35)*.09,2.5,dt);
+  const pe=clamp(pitch,-.05,.8),testa=V(eroe.p.x,eroe.p.y+1.7,eroe.p.z),dir=V(Math.sin(saCam.yaw)*Math.cos(pe),Math.sin(pe),Math.cos(saCam.yaw)*Math.cos(pe));
+  let d=saCam.d;for(let t=.5;t<=saCam.d+.4;t+=.25)if(dentro(testa.x+dir.x*t,testa.y+dir.y*t,testa.z+dir.z*t)){d=Math.max(.8,t-.5);break}
+  cam.position.copy(testa).addScaledVector(dir,d);cam.position.y+=.25;cam.lookAt(testa.x,testa.y-.1,testa.z);
+  const fov=campo+Math.min(v,35)*.4;if(Math.abs(cam.fov-fov)>.05){cam.fov=saPasso(cam.fov,fov,4,dt);cam.updateProjectionMatrix()}
+  P.g.visible=false;vistaArma.visible=false;$('mirino').hidden=true;scatta=false;
+  if(scossa>0){scossa-=dt;cam.position.x+=(Math.random()-.5)*scossa*.6;cam.position.y+=(Math.random()-.5)*scossa*.6}
+  sole.position.copy(eroe.p).addScaledVector(DIR_SOLE,60);sole.target.position.copy(eroe.p);
+};
+
+// il traffico urtato si ferma, scivola, e poi torna in carreggiata
+const saTraffico=aggiornaTraffico;
+aggiornaTraffico=dt=>{
+  const fermi=traffico.map(a=>a.urtato>0?a.t:null);saTraffico(dt);
+  traffico.forEach((a,i)=>{
+    if(fermi[i]!==null){a.t=fermi[i];a.urtato-=dt}
+    if(!(a.scx||a.scz||a.spx||a.spz||a.spw||a.sca))return;
+    a.scx=(a.scx||0)+(a.spx||0)*dt;a.scz=(a.scz||0)+(a.spz||0)*dt;a.sca=(a.sca||0)+(a.spw||0)*dt;
+    const f=Math.exp(-2.5*dt);a.spx=(a.spx||0)*f;a.spz=(a.spz||0)*f;a.spw=(a.spw||0)*f;
+    const p=a.g.position,x=p.x+a.scx,z=p.z+a.scz;p.x=x;p.z=z;urti(p,1.1);a.scx+=p.x-x;a.scz+=p.z-z;a.g.rotation.y+=a.sca;
+    if(!(a.urtato>0)){const r=Math.exp(-1.2*dt);a.scx*=r;a.scz*=r;a.sca=angolo(a.sca)*r;if(Math.hypot(a.scx,a.scz)<.05)a.scx=a.scz=a.sca=a.spx=a.spz=a.spw=0}})
+};
+const saRuba=prendiDalTraffico;
+prendiDalTraffico=a=>{saRuba(a);Object.assign(traffico.at(-1),{scx:0,scz:0,sca:0,spx:0,spz:0,spw:0,urtato:0})};
+const saChiama=auto_;
+auto_=()=>{if(!eroe.cavallo&&miaAuto&&!cavalloVicino())miaAuto.danni=0;saChiama()};   // quella che arriva è riparata
+const saPrepara=prepara;
+prepara=n=>{saPrepara(n);for(const h of cavalli)h.danni=0};
+
+// auto ferme spinte, fumo, fuoco e relitti
+const saRelitti=[];
+function saEffetti(dt){
+  for(const h of[...cavalli]){
+    if(h!==eroe.cavallo&&(h.spx||h.spz||h.spw)){const p=h.p;p.x+=h.spx*dt;p.z+=h.spz*dt;urti(p,1.1);h.g.rotation.y+=h.spw*dt;h.dir=h.g.rotation.y;
+      const f=Math.exp(-2.5*dt);h.spx*=f;h.spz*=f;h.spw*=f;if(Math.hypot(h.spx,h.spz)<.1)h.spx=h.spz=h.spw=0}
+    if(!(h.danni>45)||!h.g.visible)continue;
+    const muso=V(h.p.x-Math.sin(h.g.rotation.y)*1.7,h.p.y+1.15,h.p.z-Math.cos(h.g.rotation.y)*1.7);
+    if(Math.random()<dt*(h.danni>70?16:7))saSbuffo(muso,h.danni>70?0x333333:0xbbbbbb,h.danni>70?2:1.3,1.6);
+    if(h.fuoco===undefined)continue;
+    h.fuoco+=dt;if(Math.random()<dt*22)saSbuffo(muso,Math.random()<.5?0xff5a10:0xffc230,1.4,.5,true);
+    if(h.fuoco<3.5)continue;
+    if(eroe.cavallo===h){scendi();eroe.p.x+=Math.cos(h.dir)*1.6;eroe.p.z-=Math.sin(h.dir)*1.6;urti(eroe.p,.42);scossa=.6;dici('Sei saltato fuori! L’auto è distrutta.',2.5)}
+    tono(60,.9,'sawtooth',.4,25);for(let i=0;i<10;i++)saSbuffo(muso,0xff8a20,3,.7,true);
+    h.g.traverse(m=>{if(m.isMesh)m.material=neroAuto});cavalli.splice(cavalli.indexOf(h),1);saRelitti.push({h,t:8});
+  }
+  for(let i=saRelitti.length-1;i>=0;i--){const r=saRelitti[i],h=r.h;r.t-=dt;
+    if(Math.random()<dt*8)saSbuffo(V(h.p.x,1.1,h.p.z),0x2a2a2a,2.2,1.8);
+    if(r.t>0||h.p.distanceTo(eroe.p)<6)continue;scena.remove(h.g);saRelitti.splice(i,1);
+    if(h.casa){const nuova=cavallo(h.casa.x,h.casa.z,h.casa.dir,'libera',COLORI[Math.random()*COLORI.length|0]);nuova.casa=h.casa}}
+  for(const s of saSbuffi)if(s.visible){s.eta+=dt;s.position.y+=dt*1.1;s.scale.setScalar(s.grande*(.4+s.eta));s.material.opacity=.7*Math.max(0,1-s.eta/s.vita);if(s.eta>s.vita)s.visible=false}
+}
+const saGioco=passoGioco;
+passoGioco=dt=>{saGioco(dt);saEffetti(dt);const h=eroe.cavallo;if(h)tachimetro.style.borderColor=h.danni>70?'#ff4030':h.danni>45?'#ffb020':''};
+/* ---------- aspetto primi anni 2000: tramonto caldo e foschia, scritte spesse col bordo nero ---------- */
+{
+const cielo_=tela(4,512,g=>{const s=g.createLinearGradient(0,0,0,512);[[0,'#5f7fae'],[.3,'#b9a8a0'],[.46,'#ffc57a'],[.52,'#ffa95a'],[1,'#8a5a3a']].forEach(([a,c])=>s.addColorStop(a,c));g.fillStyle=s;g.fillRect(0,0,4,512)});
+if(bestie.cupola)bestie.cupola.visible=false;scena.background=cielo_;
+scena.fog.color.set(0xe8a46a);scena.fog.density=PC?.0085:.0102;
+sole.color.set(0xffa64d);sole.intensity=PC?2.8:2.3;luceCielo.color.set(0xd9b7a8);
+const s=document.createElement('style');s.textContent=`
+#c{filter:sepia(.3) saturate(1.35) contrast(1.08) brightness(.92)}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,#0000 55%,#3a1a0066);z-index:0}
+#orologio{font:400 26px/1 Impact,'Arial Black',sans-serif;letter-spacing:1px;color:#e9e4d6;-webkit-text-stroke:3px #000;paint-order:stroke fill}
+#hud #soldi{font:400 24px/1.05 Impact,'Arial Black',sans-serif;letter-spacing:1px;color:#3f8f3a;-webkit-text-stroke:3px #000;paint-order:stroke fill}
+#hud #vita,#hud #armatura{height:11px;border:3px solid #000;border-radius:0}#hud #vita i{background:#b4191d}#armatura i{background:#d9d9d9}
+#msg{font:700 14px/1.3 'Arial Narrow',system-ui,sans-serif!important;background:none!important;text-shadow:-2px 0 #000,2px 0 #000,0 -2px #000,0 2px #000,0 3px 4px #000}
+@media (orientation:landscape){#msg{top:auto!important;bottom:6px!important;left:41%!important;width:max-content;max-width:min(300px,38vw)!important;font-size:12px!important}body.menu #msg{top:auto!important}}
+@media (orientation:landscape) and (max-height:380px){#orologio{font-size:20px}#hud #soldi{font-size:19px}}`;
+document.head.append(s);
+}
+/* i pulsanti compaiono solo quando servono: la macchina allo sportello, le armi quando c'è qualcuno davanti */
+{
+const vicini=(lista,r,f=()=>true)=>lista.some(q=>!q.morto&&f(q)&&q.p&&q.p.distanceTo(eroe.p)<r);
+function pulsantiUtili(){
+  if(!eroe||!$('bA'))return;const guida=!!eroe.cavallo,piedi=!guida;
+  const auto=guida||(eroe.p.y<.3&&(!!cavalloVicino()||traffico.some(a=>a.g.visible&&a.g.position.distanceTo(eroe.p)<4.5)));
+  const rissa=piedi&&vicini(guardie,10,g=>g.caccia||g.bersaglio);
+  const si={bAuto:auto,bCorri:piedi,bGiu:piedi,bA:piedi&&(vicini(guardie,5)||vicini(gente,2.5)),bP:rissa,bR:rissa,
+    bK:piedi&&eroe.coltelli>0&&vicini(guardie,18),bX:forza>0||(carica_>=.25&&vicini(guardie,18,g=>g.caccia||g.bersaglio))};
+  for(const[id,v]of Object.entries(si)){const b=$(id);if(!b)continue;if(v)b.style.removeProperty('display');else b.style.setProperty('display','none','important')}
+}
+setInterval(pulsantiUtili,150);window.pulsantiUtili=pulsantiUtili;
+}
+/* i quattro come in un gioco di inizio anni 2000: disegno a tinte più piene e meno dettagli fini */
+{
+const persona0=persona,fatte=new Map();
+function vecchia(t){
+  if(!fatte.has(t)){const i=t.image,k=Math.min(1,448/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);
+    const g=c.getContext('2d');g.filter='saturate(1.3) contrast(1.12)';g.drawImage(i,0,0,c.width,c.height);const n=t.clone();n.image=c;n.needsUpdate=true;fatte.set(t,n)}
+  return fatte.get(t);
+}
+persona=(...a)=>{const c=persona0(...a);
+  if(['alexandru','gabriele','riccardo','palomba'].includes(a[2]))c.corpo.traverse(x=>{const m=x.material;if(x.isSkinnedMesh&&m.map&&m.map.image&&!x.userData.vecchia){x.userData.vecchia=1;x.material=m.clone();x.material.map=vecchia(m.map);x.material.normalMap=null;x.material.roughness=1;x.material.metalness=0}});
+  return c};
+}
+/* niente cappuccio e mantellina da assassino */
+cappuccio=c=>{c.veli=[]};calaCappuccio=()=>{};cambiaCappuccio=()=>{};$('bC').style.setProperty('display','none','important');
+$('aiuto').textContent=$('aiuto').textContent.replace(/ · H cappuccio| · G tuffo nel fieno| · E occhio/g,'');
+/* salto pesante: gambe raccolte e braccia avanti in aria, ginocchia che cedono all'atterraggio */
+{
+const anima0=anima;let aria=0,giu_=0,base=null;
+anima=function(c,dt,vel,attacco,para,modo,fase){
+  anima0(c,dt,vel,attacco,para,modo,fase);if(c!==P)return;
+  if(base===null||c.corpo!==anima.corpo){anima.corpo=c.corpo;base=c.corpo.position.y}
+  if(modo==='aria')aria+=dt;else{if(aria>.18)giu_=.28;aria=0}
+  giu_=Math.max(0,giu_-dt);const k=Math.sin(Math.PI*giu_/.28);c.corpo.position.y=base-.16*k;
+  if(k>0){gamba(c,'Right',[.1,-1,-.55*k],[0,-1,.6*k]);gamba(c,'Left',[-.1,-1,-.35*k],[0,-1,.8*k]);braccio(c,'Right',[.4,-1,-.2],[.1,-.6,-.7]);braccio(c,'Left',[-.4,-1,-.2],[-.1,-.6,-.7])}
+  else if(modo==='aria'){gamba(c,'Right',[.1,-.55,-.8],[0,-1,.35]);gamba(c,'Left',[-.1,-1,.1],[0,-.6,.75]);braccio(c,'Right',[.35,-.5,-.75],[-.1,.1,-1]);braccio(c,'Left',[-.55,-.6,.4],[-.2,-1,.1])}
+  else return;
+  imita(c);
+};
+}
+/* al volante la scritta sale sopra il tachimetro */
+{const s=document.createElement('style');s.textContent='@media (orientation:landscape){body.guida #msg{bottom:74px!important}}';document.head.append(s);
+setInterval(()=>document.body.classList.toggle('guida',!!eroe.cavallo),200)}
 /* ---------- avvio ---------- */
 function avvio(d){
   if(!uomo||NOMI.some(n=>!forme[n])){$('vp').textContent='Non riesco a caricare i personaggi. Ricarica la pagina.';return}
