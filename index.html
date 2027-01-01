@@ -3252,15 +3252,18 @@ function saEffetti(dt){
 }
 const saGioco=passoGioco;
 passoGioco=dt=>{saGioco(dt);saEffetti(dt);const h=eroe.cavallo;if(h)tachimetro.style.borderColor=h.danni>70?'#ff4030':h.danni>45?'#ffb020':''};
-/* ---------- aspetto primi anni 2000: tramonto caldo e foschia, scritte spesse col bordo nero ---------- */
+/* ---------- aspetto: cielo azzurro con nuvole, foschia chiara, scritte spesse col bordo nero ---------- */
 {
-const cielo_=tela(1024,512,g=>{const s=g.createLinearGradient(0,0,0,512);[[0,'#4a78b8'],[.3,'#9db8d4'],[.46,'#ffd09a'],[.52,'#ffb070'],[1,'#8a6a4a']].forEach(([a,c])=>s.addColorStop(a,c));g.fillStyle=s;g.fillRect(0,0,1024,512);
-  for(let i=0;i<70;i++){const x=(i*173)%1024,y=70+(i*97)%160,r=22+(i*41)%46,n=g.createRadialGradient(0,0,0,0,0,r);n.addColorStop(0,'rgba(255,236,214,.32)');n.addColorStop(1,'rgba(255,236,214,0)');g.save();g.translate(x,y);g.scale(2.4,.6);g.fillStyle=n;g.beginPath();g.arc(0,0,r,0,7);g.fill();g.restore()}});
-if(bestie.cupola)bestie.cupola.visible=false;scena.background=cielo_;
-scena.fog.color.set(0xe8a46a);scena.fog.density=PC?.0085:.0102;
-sole.color.set(0xffbd7a);sole.intensity=PC?2.4:2.0;luceCielo.color.set(0xd9b7a8);
+const cielo_=tela(1024,512,g=>{const s=g.createLinearGradient(0,0,0,512);[[0,'#3d6fc0'],[.3,'#7fa9dd'],[.46,'#c3d9ee'],[.52,'#e4dccb'],[1,'#7d7466']].forEach(([a,c])=>s.addColorStop(a,c));g.fillStyle=s;g.fillRect(0,0,1024,512);
+  for(let i=0;i<70;i++){const x=(i*173)%1024,y=70+(i*97)%160,r=22+(i*41)%46,n=g.createRadialGradient(0,0,0,0,0,r);n.addColorStop(0,'rgba(255,255,255,.55)');n.addColorStop(1,'rgba(255,255,255,0)');g.save();g.translate(x,y);g.scale(2.4,.6);g.fillStyle=n;g.beginPath();g.arc(0,0,r,0,7);g.fill();g.restore()}});
+// la cupola del cielo nasce dopo: appena compare la si sostituisce (sulla luna resta nascosta)
+const cielo=()=>{if(!bestie.cupola||!bestie.cupola.visible)return;
+bestie.cupola.visible=false;scena.background=cielo_;
+scena.fog.color.set(0xc4d4e4);scena.fog.density=PC?.0055:.007;renderer.toneMappingExposure=.92;
+sole.color.set(0xffe4c0);sole.intensity=PC?2.3:1.9;luceCielo.color.set(0xcdddf2);};
+cielo();setInterval(cielo,300);
 const s=document.createElement('style');s.textContent=`
-#c{filter:sepia(.08) saturate(1.12) contrast(1.08) brightness(.9)}
+#c{filter:saturate(1.1) contrast(1.07)}
 body::after{content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,#0000 55%,#3a1a0066);z-index:0}
 #orologio{font:400 26px/1 Impact,'Arial Black',sans-serif;letter-spacing:1px;color:#e9e4d6;-webkit-text-stroke:3px #000;paint-order:stroke fill}
 #hud #soldi{font:400 24px/1.05 Impact,'Arial Black',sans-serif;letter-spacing:1px;color:#3f8f3a;-webkit-text-stroke:3px #000;paint-order:stroke fill}
@@ -3287,8 +3290,8 @@ setInterval(pulsantiUtili,150);window.pulsantiUtili=pulsantiUtili;
 {
 const persona0=persona,fatte=new Map();
 function vecchia(t){
-  if(!fatte.has(t)){const i=t.image,k=Math.min(1,448/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);
-    const g=c.getContext('2d');g.filter="contrast(1.02)";g.drawImage(i,0,0,c.width,c.height);const n=t.clone();n.image=c;n.needsUpdate=true;fatte.set(t,n)}
+  if(!fatte.has(t)){const i=t.image,k=Math.min(1,2048/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);
+    const g=c.getContext('2d');g.filter="contrast(1.02)";g.drawImage(i,0,0,c.width,c.height);const n=t.clone();n.image=c;n.anisotropy=8;n.needsUpdate=true;fatte.set(t,n)}
   return fatte.get(t);
 }
 persona=(...a)=>{const c=persona0(...a);
@@ -3315,20 +3318,7 @@ anima=function(c,dt,vel,attacco,para,modo,fase){
 /* al volante la scritta sale sopra il tachimetro */
 {const s=document.createElement('style');s.textContent='@media (orientation:landscape){body.guida #msg{bottom:74px!important}}';document.head.append(s);
 setInterval(()=>document.body.classList.toggle('guida',!!eroe.cavallo),200)}
-/* gli occhiali tondi di Riccardo: montatura vera (dipinti sul modello venivano bianchi) */
-{
-const persona0=persona,ferro=new THREE.MeshStandardMaterial({color:0x14110f,roughness:.5});
-persona=(...a)=>{const c=persona0(...a);if(a[2]!=='riccardo')return c;
-  c.corpo.traverse(x=>{if(!x.isSkinnedMesh||!x.visible||c.occhiali)return;const i=x.skeleton.bones.findIndex(b=>b.name==='Head');if(i<0)return;
-    const P_=x.geometry.attributes.position;x.geometry.computeBoundingBox();const alto=x.geometry.boundingBox.max.y,h=alto-x.geometry.boundingBox.min.y,y=alto-h*.086;
-    let z=-9,x0=0,n=0;for(let k=0;k<P_.count;k++)if(Math.abs(P_.getY(k)-y)<h*.012&&Math.abs(P_.getX(k))<h*.035){z=Math.max(z,P_.getZ(k));x0+=P_.getX(k);n++}
-    if(!n)return;x0/=n;z-=h*.002;const g=c.occhiali=new THREE.Group(),r=h*.0115;
-    for(const s of[-1,1]){const o=new THREE.Mesh(new THREE.TorusGeometry(r,r*.13,6,18),ferro);o.position.set(x0+s*r*1.25,y,z);g.add(o);
-      const asta=new THREE.Mesh(new THREE.BoxGeometry(r*.18,r*.18,h*.05),ferro);asta.position.set(x0+s*r*2.35,y+r*.2,z-h*.025);g.add(asta)}
-    const ponte=new THREE.Mesh(new THREE.BoxGeometry(r*.5,r*.18,r*.18),ferro);ponte.position.set(x0,y+r*.25,z);g.add(ponte);
-    g.children.forEach(m=>m.frustumCulled=false);g.matrixAutoUpdate=false;g.matrix.copy(x.skeleton.boneInverses[i]).multiply(x.bindMatrix);x.skeleton.bones[i].add(g)});
-  return c};
-}
+
 /* ---------- avvio ---------- */
 function avvio(d){
   if(!uomo||NOMI.some(n=>!forme[n])){$('vp').textContent='Non riesco a caricare i personaggi. Ricarica la pagina.';return}
