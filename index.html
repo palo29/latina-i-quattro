@@ -1654,8 +1654,8 @@ MISSIONI.splice(8,0,
   [['Alexandru','Per il furgone serve una macchina che non è nostra.']],()=>{aSella=true;cavallo(-104,-38,0,'sarchi',0x17181c);soldati([-98,-34])},{poi:[inAuto('Allo stadio, in macchina.',40,-96)]}),
  S_(2,G_,'Il piano del Palazzo M','Da solo: recupera le tre chiavette sui tetti.',
   [['Gabriele','Senza la pianta, sul Palazzo M non si entra.']],()=>roba([-13,-49],[15,-49],[-15,49])),
- S_(2,G_,'Giulia','La ragazza di Gabriele ha bevuto troppo al bar ed è un peso morto. Vai a prenderla.',
-  [['Gabriele','Giulia non risponde bene: ha bevuto troppo.'],['Gabriele','Non si scherza. La porto subito all’ospedale.']],()=>missioneGiulia()),
+ S_(2,G_,'Elena','La ragazza di Gabriele ha bevuto troppo al bar ed è un peso morto. Vai a prenderla.',
+  [['Gabriele','Elena non risponde bene: ha bevuto troppo.'],['Gabriele','Non si scherza. La porto subito all’ospedale.']],()=>missioneElena()),
  S_(2,R_,'Il meccanico','Da solo: accompagna Tonio all’officina.',
   [['Riccardo','Tonio sa aprire qualsiasi cosa. Lo porto al sicuro.']],()=>scorta('Tonio',[12,14],[-104,-22])),
  S_(2,P_,'Gli attrezzi di scorta','Da solo: recupera le tre casse in giro per il centro.',
@@ -2971,14 +2971,14 @@ for(const[x,z,ry,c]of window.SOSTA||[]){const{g}=macchina(colori[c],'sosta');sce
     if(!blocchi.has(m.material))blocchi.set(m.material,new Map());const b=blocchi.get(m.material),zona=Math.floor(x/90)+','+Math.floor(z/90);if(!b.has(zona))b.set(zona,[]);b.get(zona).push(geo)})}
 fondi();}
 
-/* ---------- Giulia da portare in braccio, l'ospedale, e i vizi (personaggi tutti maggiorenni) ---------- */
+/* ---------- Elena da portare in braccio, l'ospedale, e i vizi (personaggi tutti maggiorenni) ---------- */
 var vizio=null,portando=false;
 const porta_=(x,z)=>{const c=APERTE.find(c=>c.x===x&&c.z===z);return[x+c.nx*7.5,z+c.nz*7.5]};
 { // l'ospedale: insegna e croce rossa sopra la casa della farmacia
   const t=tela(512,128,g=>{g.fillStyle='#fff';g.fillRect(0,0,512,128);g.fillStyle='#d81f2a';g.fillRect(34,44,60,40);g.fillRect(44,34,40,60);g.font='800 58px system-ui';g.textBaseline='middle';g.fillText('OSPEDALE',128,68)});
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t}));s.scale.set(8,2,1);s.position.set(70,8,-42);scena.add(s)}
-function missioneGiulia(){
-  const[bx,bz]=porta_(-19,70),[ox,oz]=porta_(70,-42),a=nuovoAlleato({nome:'Giulia',tipo:'mora',donna:true,peso:true},V(bx,0,bz));
+function missioneElena(){
+  const[bx,bz]=porta_(-19,70),[ox,oz]=porta_(70,-42),a=nuovoAlleato({nome:'Elena',tipo:'mora',donna:true,peso:true},V(bx,0,bz));
   a.c.g.scale.setScalar(.87);alleati.push(a);meta(bx,bz);
   ora().poi=[tappa('Non si regge in piedi: prendi la macchina e portala all’ospedale.',()=>{a.inBraccio=true;cavallo(bx+4,bz+4,0,'mia',0x2a4a8a);meta(ox,oz,{sella:true})}),
     tappa('Scendi e portala dentro.',()=>meta(ox,oz))];
