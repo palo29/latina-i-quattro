@@ -677,12 +677,13 @@ const VESTITO_BOSS={giacca:'#e8e2d0',jeans:'#d8d2c0',scarpe:'#4a2a18',capelli:'#
 function salvaPosto(){const q=io();q.posto=[eroe.p.x,eroe.p.z];q.vita=eroe.vita}
 function cambia(n){
   if(n===chiSono)return;
+  if(ora().solo&&!ora().fatta)return dici('Questa è una missione secondaria: si fa da soli',1.8);
   if(!attivo||scena3||aquila||eroe.appeso||eroe.mossa)return dici('Adesso non puoi cambiare',1.5);
   if(guardie.some(g=>!g.morto&&g.caccia))return dici('Ti stanno inseguendo: prima seminali',2);
   if(eroe.cavallo)scendi();
   salvaPosto();chiSono=n;const q=io(),[x,z]=q.posto||q.casa;
   eroe.p.set(x,tettoIn(x,z),z);eroe.v.set(0,0,0);eroe.vita=q.vita||vitaMax();eroe.quota=eroe.p.y;forza=0;
-  vesti();creaAlleati();panorama=1.8;scatta=true;$('fasce').classList.add('on');tono(220,.6,'sine',.2,660);
+  vesti();creaAlleati();if(ora().insieme)compagni();panorama=1.8;scatta=true;$('fasce').classList.add('on');tono(220,.6,'sine',.2,660);
   dici(`${q.nome} · ${q.ruolo} — ⚡ ${q.speciale}: ${q.desc}`,4);aggiornaIcone();
 }
 function aggiornaIcone(){$('chi').innerHTML=QUATTRO.map((q,i)=>`<button data-i="${i}" style="border-color:${q.colore}" class="${i===chiSono?'su':''}">${q.nome}</button>`).join('')}
@@ -1057,6 +1058,7 @@ function anima(c,dt,vel,attacco,para,modo,fase){
     else if(c.stile===2){braccio(c,'Right',[.2,1-1.7*t,.1-1.1*t],[0,1-1.9*t,.1-1.2*t]);braccio(c,'Left',[-.2,1-1.7*t,.1-1.1*t],[.3,1-1.9*t,-.2-t])} // colpo pesante a due mani
     else braccio(c,'Right',[.7-t,.7-1.1*t,.3-1.3*t],[.2-1.1*t,1-1.5*t,-.1-.9*t]);}
   if(para){braccio(c,'Right',[.35,-.45,-.8],[-.8,.55,-.3]);braccio(c,'Left',[-.3,-.6,-.7],[.6,.4,-.6])}
+  if(c===P)poseVizi(c);
   if(c===P){const f=dt?Math.min(1,dt*16):1;
     if(!c.morbido)c.morbido=Object.values(c.osso).map(o=>({osso:o,grezzo:o.quaternion.clone(),visto:o.quaternion.clone()}));
     else for(const m of c.morbido){m.grezzo.copy(m.osso.quaternion);m.visto.slerp(m.grezzo,f);m.osso.quaternion.copy(m.visto)}}
@@ -1152,8 +1154,8 @@ function aggiornaAmbiente(dt){
 let P=null;
 const eroe={p:V(7.7,0,1),v:V(),dir:0,vita:100,terra:true,schiva:0,paraT:0,combo:0,comboT:0,contro:0,appeso:null,mossa:null,guida:false,molla:0,att:0,cd:0,para:false,passo:0,quota:0,quiete:0,nascosto:false};
 let scatta=true,guardie=[],cose=[],missione=0,attivo=false,tempoMsg=0,yaw=0,pitch=.32;
-const salva=n=>{try{localStorage.setItem('lt4',n)}catch(e){}};
-const letta=()=>{try{return +localStorage.getItem('lt4')||0}catch(e){return 0}};
+const salva=n=>{try{localStorage.setItem('lt5',n)}catch(e){}};
+const letta=()=>{try{const v=localStorage.getItem('lt5');if(v!==null)return +v||0;const o=+localStorage.getItem('lt4')||0;return o<8?o:o<12?o+5:o+9}catch(e){return 0}};
 function dici(t,s=3){$('msg').innerHTML=conMoneta(t);tempoMsg=s}
 const ARMI={spada:{n:'Mazza da baseball',d:'Equilibrata',c:0,danno:1,cd:.4},pugnali:{n:'Due chiavi inglesi',d:'Velocissime',c:120,danno:1,cd:.24},ascia:{n:'Piede di porco',d:'Lento, ma spezza la guardia',c:220,danno:2,cd:.65,spezza:true},oro:{n:'Mazza d’oro',d:'La più forte e veloce',c:500,danno:2,cd:.34,spezza:true}};
 const ABITI={bosco:{n:'Il tuo stile',c:0},};
@@ -1635,6 +1637,31 @@ const MISSIONI=[
   [['Sarchi','Questa città l’ho comprata. Voi chi siete?'],['Palomba','Quelli a cui non hai pagato il conto.'],['Alexandru','Siamo in quattro. E tu sei rimasto solo.']],
   ()=>{guardia(0,-16,{tipo:'boss',x2:6,z2:-16,bersaglio:true});for(const x of[-14,14])guardia(x,12,{tipo:'capo',x2:x,z2:4});for(const x of[-18,18])ronda(x,-2)}),
 ];
+/* ---------- missioni secondarie: ognuno per conto suo. Vanno fatte per andare avanti nella storia. ---------- */
+const S_=(atto,chi,nome,testo,parole,via,altro)=>M_(atto,chi,nome,testo,parole,via,{solo:true,...altro});
+// dal fondo, così i numeri delle missioni davanti non si spostano: prima dell'atto IV, poi prima dell'atto III
+MISSIONI.splice(12,0,
+ S_(3,A_,'Il messaggio','Da solo: c’è una lettera di Sarchi su un tetto del centro. Prendila.',
+  [['Alexandru','Un messaggio per i suoi. Lo leggo prima io.']],()=>cosa('lettera',49,tettoIn(49,15),15)),
+ S_(3,G_,'Gli occhi sui borghi','Da solo: col drone 🚁 controlla il cantiere e poi Borgo Grappa.',
+  [['Gabriele','Prima di muoverci guardo dove ha messo le ruspe.']],()=>{avvista=V(345,0,215)},{poi:[vaiColDrone('Adesso Borgo Grappa.',()=>V(180,0,420))]}),
+ S_(3,R_,'Conti in sospeso','Da solo: tre di Sarchi importunano il bar. Mandali a dormire.',
+  [['Riccardo','Il mio bar preferito. Hanno scelto male.']],()=>{for(const[x,z]of[[-19,62],[-14,60],[-24,60]])guardia(x,z,{x2:x+3,z2:z,bersaglio:true})}),
+ S_(3,P_,'L’ultimo rinchiuso','Da solo: libera l’operaio chiuso nel cancello.',
+  [['Palomba','Lavorava con me. Non lo lascio lì.']],()=>gabbie(2,[104,12])));
+MISSIONI.splice(8,0,
+ S_(2,A_,'Un’auto per il colpo','Da solo: ruba l’auto di Sarchi e portala allo stadio.',
+  [['Alexandru','Per il furgone serve una macchina che non è nostra.']],()=>{aSella=true;cavallo(-104,-38,0,'sarchi',0x17181c);soldati([-98,-34])},{poi:[inAuto('Allo stadio, in macchina.',40,-96)]}),
+ S_(2,G_,'Il piano del Palazzo M','Da solo: recupera le tre chiavette sui tetti.',
+  [['Gabriele','Senza la pianta, sul Palazzo M non si entra.']],()=>roba([-13,-49],[15,-49],[-15,49])),
+ S_(2,G_,'Giulia','La ragazza di Gabriele ha bevuto troppo al bar ed è un peso morto. Vai a prenderla.',
+  [['Gabriele','Giulia non risponde bene: ha bevuto troppo.'],['Gabriele','Non si scherza. La porto subito all’ospedale.']],()=>missioneGiulia()),
+ S_(2,R_,'Il meccanico','Da solo: accompagna Tonio all’officina.',
+  [['Riccardo','Tonio sa aprire qualsiasi cosa. Lo porto al sicuro.']],()=>scorta('Tonio',[12,14],[-104,-22])),
+ S_(2,P_,'Gli attrezzi di scorta','Da solo: recupera le tre casse in giro per il centro.',
+  [['Palomba','Le mie casse. Una per ogni debito che non mi hanno pagato.']],()=>{roba([8,110],[104,12],[-22,-103]);soldati([12,104],[-18,-96])}));
+// la storia principale si fa tutti e quattro insieme
+for(const[i,m]of MISSIONI.entries())if(!m.solo&&i>3){m.insieme=true;const v=m.via;m.via=()=>{v();compagni()}}else m.solo=true;
 const ora=()=>MISSIONI[missione];
 /* ---------- la Luna: un posto lontano, fuori dalla mappa ---------- */
 const LUNA={x:1600,z:0},RAMPA=[0,-30];
@@ -1707,6 +1734,8 @@ function creaAlleati(){
     const a=nuovoAlleato({nome:q.nome,tipo:q.id,frase:FRASI[i]},V(x,0,z));a.idx=i;return a});
 }
 function aggiornaAlleato(a,dt){
+  if(a.peso)return pesoMorto(a,dt);
+  if(a.scarto&&eroe.cavallo){a.c.g.visible=false;a.p.set(eroe.p.x,0,eroe.p.z);return}
   const vicino=a.p.distanceTo(eroe.p);a.c.g.visible=vicino<70;a.cd-=dt;a.colpia-=dt;
   let g=null,bd=16;for(const q of a.frase?guardie:[]){const d=q.p.distanceTo(a.casa);if(!q.morto&&q.caccia&&Math.abs(q.p.y-a.p.y)<1.2&&d<bd){bd=d;g=q}}
   if(a.segue){a.casa.copy(eroe.p);if(a.scarto)a.casa.add(a.scarto);if(vicino>14){a.p.set(eroe.p.x,0,eroe.p.z);if(!eroe.cavallo)urti(a.p,.4)}}
@@ -1745,10 +1774,10 @@ function apriMissione(n){
   const m=MISSIONI[n],q=QUATTRO[m.chi];
   if(chiSono!==m.chi){salvaPosto();chiSono=m.chi}
   const[x,z]=q.posto||q.casa;eroe.p.set(x,tettoIn(x,z),z);eroe.quota=eroe.p.y;
-  vesti();aggiornaIcone();missione=n;MISSIONI[n].attesa=true;prepara(n);
+  vesti();aggiornaIcone();missione=n;MISSIONI[n].attesa=true;prepara(n);if(MISSIONI[n].insieme)compagni();
   parla(n);
 }
-const capitolo=n=>`Atto ${MISSIONI[n].atto+1} «${ATTI[MISSIONI[n].atto]}» · ${QUATTRO[MISSIONI[n].chi].nome}`;
+const capitolo=n=>MISSIONI[n].solo?`Missione secondaria · ${QUATTRO[MISSIONI[n].chi].nome} da solo`:`Storia · Atto ${MISSIONI[n].atto+1} «${ATTI[MISSIONI[n].atto]}» · tutti insieme`;
 let parlaFino=0,film=null;
 const suoni={};
 function caricaVoci(){MISSIONI.forEach((m,n)=>m.parole.forEach((_,i)=>{const k=n+'_'+i;fetch(`v${k}.mp3`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>AC.decodeAudioData(b,x=>suoni[k]=x)).catch(()=>{})}))}
@@ -1785,7 +1814,6 @@ function completata(){
   tono(392,.5,'triangle',.2);setTimeout(()=>tono(587,.8,'triangle',.2),180);
   if(prossimaTappa())return;
   scadenza=0;salvaPosto();
-  if(ora().luna&&scorciatoia!==null){const n=scorciatoia;scorciatoia=null;return velo('Missione completata!','Le piantine lunari sono arrivate a Latina. Ora torni alla tua storia.','Avanti',()=>apriMissione(n))}
   if(missione===MISSIONI.length-1){salva(0);paga(2000);return velo('Latina è salva','Sarchi è finito, i borghi restano in piedi e le case tornano alle famiglie. I quattro si dividono i 2000 € del forziere. Fine. Puoi continuare a girare la città.','Gira la città',()=>{attivo=true;cattura()},true)}
   salva(missione+1);paga(150);velo('Missione completata!',`${ora().nome} — 150 €`,'Avanti',()=>apriMissione(missione+1));
 }
@@ -2327,7 +2355,7 @@ function passoGioco(dt){
   eroe.coperto=Math.max((eroe.coperto||0)-dt,guardie.some(g=>!g.morto&&g.caccia)?3:0,eroe.sguainata>0||scena3?6:0);calaCappuccio();P.lama.visible=eroe.sguainata>0;
   for(const g of guardie)aggiornaGuardia(g,scena3&&!g.morto?dt*.15:tempoLento()&&!g.morto?dt*.3:dt);
   aggiornaTraffico(tempoLento()?dt*.3:dt);if(conta%12===0)vicinanza(eroe.p);
-  for(const a of alleati)aggiornaAlleato(a,dt);
+  for(const a of alleati)aggiornaAlleato(a,dt);aggiornaVizi(dt);
   for(const g of gente)aggiornaGente(g,dt);aggiornaNatura(dt);
   const casaQui=APERTE.find(c=>Math.hypot(c.x-eroe.p.x,c.z-eroe.p.z)<12);luceCasa.intensity=casaQui?1.4:0;if(casaQui)luceCasa.position.set(casaQui.x-casaQui.nx*2.5,2.8,casaQui.z-casaQui.nz*2.5);
   // fermi accanto a qualcuno che parla: ci si gira verso di lui e la telecamera si avvicina
@@ -2943,13 +2971,58 @@ for(const[x,z,ry,c]of window.SOSTA||[]){const{g}=macchina(colori[c],'sosta');sce
     if(!blocchi.has(m.material))blocchi.set(m.material,new Map());const b=blocchi.get(m.material),zona=Math.floor(x/90)+','+Math.floor(z/90);if(!b.has(zona))b.set(zona,[]);b.get(zona).push(geo)})}
 fondi();}
 
+/* ---------- Giulia da portare in braccio, l'ospedale, e i vizi (personaggi tutti maggiorenni) ---------- */
+var vizio=null,portando=false;
+const porta_=(x,z)=>{const c=APERTE.find(c=>c.x===x&&c.z===z);return[x+c.nx*7.5,z+c.nz*7.5]};
+{ // l'ospedale: insegna e croce rossa sopra la casa della farmacia
+  const t=tela(512,128,g=>{g.fillStyle='#fff';g.fillRect(0,0,512,128);g.fillStyle='#d81f2a';g.fillRect(34,44,60,40);g.fillRect(44,34,40,60);g.font='800 58px system-ui';g.textBaseline='middle';g.fillText('OSPEDALE',128,68)});
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t}));s.scale.set(8,2,1);s.position.set(70,8,-42);scena.add(s)}
+function missioneGiulia(){
+  const[bx,bz]=porta_(-19,70),[ox,oz]=porta_(70,-42),a=nuovoAlleato({nome:'Giulia',tipo:'mora',donna:true,peso:true},V(bx,0,bz));
+  a.c.g.scale.setScalar(.87);alleati.push(a);meta(bx,bz);
+  ora().poi=[tappa('Non si regge in piedi: prendi la macchina e portala all’ospedale.',()=>{a.inBraccio=true;cavallo(bx+4,bz+4,0,'mia',0x2a4a8a);meta(ox,oz,{sella:true})}),
+    tappa('Scendi e portala dentro.',()=>meta(ox,oz))];
+}
+function pesoMorto(a,dt){
+  const g=a.c.g,d=eroe.dir,lato=[Math.cos(d),-Math.sin(d)];anima(a.c,dt,0,0,false,'');
+  if(a.inBraccio&&eroe.cavallo){g.visible=false;portando=false;a.p.set(eroe.p.x,0,eroe.p.z);return}
+  g.visible=true;portando=!!a.inBraccio;
+  if(portando){const v=Math.hypot(eroe.v.x,eroe.v.z);if(v>2.4){eroe.v.x*=2.4/v;eroe.v.z*=2.4/v}   // pesa: niente corsa
+    const x=eroe.p.x-Math.sin(d)*.42,z=eroe.p.z-Math.cos(d)*.42;a.p.set(x,0,z);g.position.set(x+lato[0]*.72,eroe.p.y+1.02,z+lato[1]*.72)}
+  else g.position.set(a.p.x+.7,.16,a.p.z);
+  g.rotation.set(0,portando?d:0,0);g.rotateZ(Math.PI/2);
+}
+const VIZI={sigaretta:{n:'🚬 Sigaretta',t:14,f:'Due tiri e via.'},canna:{n:'🌿 Canna',t:22,f:'Calma… i colori si accendono.'},birra:{n:'🍺 Birra',t:22,f:'Gira un po’ tutto.'}};
+const oggetto={sigaretta:pezzoVizio(.012,.14,0xf4efe6),canna:pezzoVizio(.018,.17,0xd9cfa8),birra:pezzoVizio(.04,.2,0x8a5a14)};
+function pezzoVizio(r,h,colore){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,8),new THREE.MeshStandardMaterial({color:colore}));m.visible=false;scena.add(m);return m}
+const sbuffi=Array.from({length:10},()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tela(64,64,g=>{const r=g.createRadialGradient(32,32,2,32,32,30);r.addColorStop(0,'#fff');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(0,0,64,64)}),transparent:true,depthWrite:false}));s.visible=false;s.eta=9;scena.add(s);return s});
+function finisciVizio(){if(!vizio)return;oggetto[vizio.k].visible=false;$('c').style.transform=$('c').style.filter='';vizio=null}
+function usaVizio(k){$('vz').hidden=true;if(!attivo||scena3)return;finisciVizio();vizio={k,t:0};dici(VIZI[k].f,2)}
+function poseVizi(c){
+  if(portando){braccio(c,'Right',[.15,-.8,-.6],[-.15,-.05,-1]);braccio(c,'Left',[-.15,-.8,-.6],[.15,-.05,-1])}
+  else if(vizio&&vizio.t%3.5<1.3)braccio(c,'Right',[.3,-.85,-.35],[-.55,.85,-.15]);
+}
+function aggiornaVizi(dt){
+  if(!alleati.some(a=>a.inBraccio))portando=false;
+  for(const s of sbuffi)if(s.visible){s.eta+=dt;s.position.y+=dt*.35;s.scale.setScalar(.1+s.eta*.25);s.material.opacity=.5*(1-s.eta/2);if(s.eta>2)s.visible=false}
+  if(!vizio)return;vizio.t+=dt;const{k,t}=vizio,m=oggetto[k],mano=P&&(P.osso.RightHand||P.osso.mixamorigRightHand);
+  if(t>VIZI[k].t)return finisciVizio();
+  m.visible=!!mano&&!eroe.cavallo&&t<12;if(m.visible){mano.getWorldPosition(m.position);m.position.y+=k==='birra'?.02:.05;m.rotation.set(0,eroe.dir,k==='birra'?0:1.2)}
+  if(k!=='birra'&&t<12&&Math.floor(t*3)!==Math.floor((t-dt)*3)){const s=sbuffi.find(s=>!s.visible);if(s){s.visible=true;s.eta=0;s.position.set(eroe.p.x-Math.sin(eroe.dir)*.2,eroe.p.y+(eroe.cavallo?1.5:1.7),eroe.p.z-Math.cos(eroe.dir)*.2)}}
+  const forza_=Math.min(1,t/3,(VIZI[k].t-t)/3),c=$('c').style;
+  if(k==='birra')c.transform=`rotate(${Math.sin(t*1.7)*2.5*forza_}deg) scale(${1+.09*forza_})`;
+  if(k==='canna')c.filter=`saturate(${1+.8*forza_}) hue-rotate(${Math.sin(t*.9)*18*forza_}deg)`;
+}
+{const b=document.createElement('button');b.className='z';b.id='bVz';b.textContent='🚬';b.setAttribute('aria-label','Fuma o bevi');$('bPa').after(b);
+ const p=document.createElement('div');p.id='vz';p.hidden=true;for(const[k,v]of Object.entries(VIZI)){const x=document.createElement('button');x.textContent=v.n;x.onclick=()=>usaVizio(k);p.append(x)}b.after(p);
+ const apri=()=>{if(attivo)p.hidden=!p.hidden};b.addEventListener('click',apri);addEventListener('keydown',e=>{if(e.code==='KeyZ')apri();const k=Object.keys(VIZI)[['Digit1','Digit2','Digit3'].indexOf(e.code)];if(k&&!p.hidden)usaVizio(k)});
+ const s=document.createElement('style');s.textContent='#bVz{position:fixed;top:8px;left:212px;width:44px;height:44px;display:block!important;font-size:20px;z-index:5}#vz{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);display:flex;gap:8px;z-index:30}#vz[hidden]{display:none}#vz button{font:700 16px system-ui;padding:14px 16px;border-radius:14px;border:0;background:#f5c878;color:#1a0b20;white-space:nowrap}@media (orientation:portrait){#bVz{left:208px}}@media (min-width:1000px) and (min-height:600px){#bVz{left:252px}}@media (orientation:landscape) and (max-height:380px){#bVz{left:194px}}';document.head.append(s)}
+
 /* ---------- avvio ---------- */
 function avvio(d){
   if(!uomo||NOMI.some(n=>!forme[n])){$('vp').textContent='Non riesco a caricare i personaggi. Ricarica la pagina.';return}
   const n=clamp((d&&d.m)??letta(),0,MISSIONI.length-1);
   creaRete();vesti();aggiornaIcone();creaTesori();creaAuto();creaTraffico();creaGente();creaPanche();creaNatura();missione=n;prepara(n);vicinanza(eroe.p);requestAnimationFrame(ciclo);
-  {const b=document.createElement('button');b.id='vluna';b.textContent='🚀 Missione sulla Luna';b.style.cssText=$('vb').style.cssText+';margin-top:10px';b.className=$('vb').className;$('vb').after(b);
-    b.onclick=()=>{audio();b.remove();$('velo').hidden=true;scorciatoia=n;apriMissione(MISSIONI.findIndex(m=>m.luna));if(!film)cattura()};$('vb').addEventListener('click',()=>b.remove())}
   window.__latina={eroe,QUATTRO,MISSIONI,cambia,vola,cavalli,get P(){return P},get attivo(){return attivo},set yaw(v){yaw=v},set pitch(v){pitch=v},apriMissione,fineDialogo,cam,scena,renderer,get dist(){return dist},set dist(v){dist=v}};
   velo('Latina · I Quattro',n?`Sei alla missione ${n+1} di ${MISSIONI.length}.`:'Alexandru, Gabriele, Riccardo e Palomba contro il costruttore Sarchi. Tutta Latina: centro, borghi, Scalo e Lido. Sinistra: muoviti. Trascina: guarda. I nomi in alto cambiano personaggio, ⚡ usa l’abilità, 🚁 fa volare il drone, tocca la mappa per ingrandirla.',n?'Continua':'Inizia',()=>apriMissione(n),n>0,true);
 }
