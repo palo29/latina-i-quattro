@@ -384,6 +384,7 @@ function casaArtiglio(x,z,w,d,h,muro){
     cartello(NOMI_BOTTEGHE[cd_()*NOMI_BOTTEGHE.length|0],x+nx*(meta+.25),3.05,z+nz*(meta+.25),ry)}
 }
 function palazzo(x,z,w,d,h,stile='travertino',o={}){
+  if(STRADE.some(s=>s.punti.some((p,i)=>{if(!i)return false;const a=s.punti[i-1],n=Math.ceil(Math.hypot(p[0]-a[0],p[1]-a[1]));for(let j=0;j<=n;j++){const u=a[0]+(p[0]-a[0])*j/n,v=a[1]+(p[1]-a[1])*j/n;if(Math.abs(u-x)<w/2+1&&Math.abs(v-z)<d/2+1)return true}return false})))return;
   if(stile!=='mattone')cd_();const muro=MURI[stile]||MURI.travertino;
   casaArtiglio(x,z,w,d,h,muro);
   if(o.falda){fisso(new THREE.ConeGeometry(.72,1,4).rotateY(Math.PI/4).scale(w+.8,2.4,d+.8),tetto,x,h+1.3,z)}
@@ -444,20 +445,20 @@ fc(.5,.9,2.2,travertino,0,1.6,0);fisso(new THREE.SphereGeometry(1.15,24,16),trav
 for(const a of[0,1,2,3]){const c=Math.cos(a*Math.PI/2+.78),s=Math.sin(a*Math.PI/2+.78);pino(c*22,s*22,6);lampione(c*14,s*14)}
 for(const[x,z]of[[-12,4],[12,-4],[4,13],[-4,-13]])lampione(x,z);
 // Comune e Torre Civica, a ovest della piazza
-const TX=-34,TZ=-13;
-palazzo(-52,0,14,24,11,'travertino',{scala:true});riserva(-52,0,16,26);
+const TX=-46,TZ=-14;
+palazzo(-52,18,14,24,11,'travertino',{scala:true});riserva(-52,18,16,26);
 fb(8,24,8,mattone,TX,12,TZ);solido(TX,TZ,8,8,24);riserva(TX,TZ,10,10);fasce(TX,TZ,8,8,24);
 fb(8.6,3,8.6,travertino,TX,25.5,TZ);solido(TX,TZ,8,8,27,24);fb(1,3,1,travertino,TX,28.5,TZ);
 for(const[nx,nz]of[[0,1],[0,-1],[1,0],[-1,0]]){const ry=Math.atan2(nx,nz),o=new THREE.Mesh(new THREE.CircleGeometry(1.7,32),new THREE.MeshBasicMaterial({map:tela(128,128,g=>{g.fillStyle='#f4eeda';g.beginPath();g.arc(64,64,62,0,7);g.fill();g.strokeStyle='#222';g.lineWidth=5;g.stroke();g.beginPath();g.moveTo(64,64);g.lineTo(64,20);g.moveTo(64,64);g.lineTo(96,78);g.stroke()})}));
   o.position.set(TX+nx*4.35,25.5,TZ+nz*4.35);o.rotation.y=ry;scena.add(o)}
-insegna('COMUNE DI LATINA',-44.9,8,0,Math.PI/2,10,1.2,'#e9e0cc','#3a2a1a');
+insegna('COMUNE DI LATINA',-44.9,8,18,Math.PI/2,10,1.2,'#e9e0cc','#3a2a1a');
 // gli altri palazzi della piazza, con i portici
 for(const[x,z,w,d,h,s]of[[-13,-49,20,10,9,'archi'],[15,-49,18,10,11,'mattone'],[49,-14,10,18,9,'archi'],[49,15,10,20,11,'travertino'],[14,49,18,10,9,'ocra'],[-15,49,20,10,11,'archi']]){palazzo(x,z,w,d,h,s,{scala:true});riserva(x,z,w,d)}
 
 /* --- i monumenti --- */
 // Piazza della Libertà e la Prefettura
 riserva(64,-22,6,6);
-palazzo(52,-72,16,14,12,'mattone',{scala:true});riserva(52,-72,22,20);insegna('PREFETTURA',52,10.4,-64.9,0,9,1,'#e9e0cc','#3a2a1a');
+palazzo(50,-76,16,14,12,'mattone',{scala:true});riserva(50,-76,22,20);insegna('PREFETTURA',50,10.4,-68.9,0,9,1,'#e9e0cc','#3a2a1a');
 // Cattedrale di San Marco
 const CHIESA={x:-62,z:42};
 {const x=-66,z=30;palazzo(x,z,16,22,11,'mattone',{scala:true,falda:true});riserva(x,z,18,24);
@@ -577,7 +578,7 @@ for(const s of STRADE)for(let i=1;i<s.punti.length;i++){const[ax,az]=s.punti[i-1
 for(const p of[[7,7],[-8,30],[-30,-30],[-70,-74],[150,8],[-150,-8],[8,150],[350,200],[-70,200]])if(distStrada(p[0],p[1])>0||p[0]===7)mucchio(...p);
 // i confini del mondo
 for(const[x,z,w,d]of[[MONDO.x0,40,4,1200],[MONDO.x1,40,4,1200],[-60,MONDO.z0,1400,4],[-60,MONDO.z1,1400,4]])solido(x,z,w,d,80);
-const VEDETTE=[[TX,TZ,27],[TORRE.x,TORRE.z,58],[52,-72,12],[470,-372,8]];
+const VEDETTE=[[TX,TZ,27],[TORRE.x,TORRE.z,58],[50,-76,12],[470,-372,8]];
 function tettoIn(x,z){let h=0;for(const m of muriVicini(x,z))if(x>m.x0&&x<m.x1&&z>m.z0&&z<m.z1&&m.h<25)h=Math.max(h,m.h);return h}
 fondi();
 
@@ -3280,7 +3281,7 @@ function pulsantiUtili(){
   if(!eroe||!$('bA'))return;const guida=!!eroe.cavallo,piedi=!guida;
   const auto=guida||(eroe.p.y<.3&&(!!cavalloVicino()||traffico.some(a=>a.g.visible&&a.g.position.distanceTo(eroe.p)<4.5)));
   const rissa=piedi&&vicini(guardie,10,g=>g.caccia||g.bersaglio);
-  const si={bAuto:auto,bCorri:piedi,bGiu:piedi,bA:piedi&&(vicini(guardie,5)||vicini(gente,2.5)),bP:rissa,bR:rissa,
+  const si={bAuto:auto,bCorri:piedi,bGiu:piedi,bA:piedi,bP:rissa,bR:rissa,
     bK:piedi&&eroe.coltelli>0&&vicini(guardie,18),bX:forza>0||(carica_>=.25&&vicini(guardie,18,g=>g.caccia||g.bersaglio))};
   for(const[id,v]of Object.entries(si)){const b=$(id);if(!b)continue;if(v)b.style.removeProperty('display');else b.style.setProperty('display','none','important')}
 }
@@ -3363,6 +3364,153 @@ const prova=setInterval(()=>{if(!pezziCitta.length)return;clearInterval(prova);
   for(const p of pezziCitta){const m=p.material;if(!m.isMeshStandardMaterial||m.transparent||m.metalness>=.3||m.emissive.getHex()!==0||m.vertexColors)continue;
     p.geometry.computeBoundingBox();const verde=m.color.g>m.color.r*1.15&&m.color.g>m.color.b,alto=p.geometry.boundingBox.max.y>5;
     if(!verde&&(!m.map||alto))veste(m,'muro')}},250);
+}
+/* ---------- armi come su GTA: si parte coi pugni, le armi si raccolgono da terra ---------- */
+{
+const FUOCO={
+  pistola:{n:'Pistola',danno:2,cd:.34,portata:32,colpi:30},
+  fucile:{n:'Fucile',danno:1.6,cd:.11,portata:45,colpi:90,raffica:true},
+  razzo:{n:'Lanciarazzi',danno:20,cd:1.2,portata:60,colpi:5}};
+const ORDINE=['pugni',...Object.keys(FUOCO)];
+for(const k of Object.keys(ARMI))delete ARMI[k];ARMI.spada={n:'Pugni',d:'',c:0,danno:1,cd:.4};dati.arma='spada';dati.armi=['spada'];   // niente più mazze
+dati.colpi||={};dati.impugnata||='pugni';
+const colpi=k=>dati.colpi[k]||0,armato=()=>dati.impugnata!=='pugni'&&colpi(dati.impugnata)>0;
+window.armato=armato;
+matScia.visible=false;   // niente scia: erano colpi di mazza
+
+// le armi, fatte di pezzi semplici; la canna guarda verso -Z come il personaggio
+const metallo_=M(0x22242a,{metalness:.7,roughness:.35}),legnoA=M(0x6a4326),verde_=M(0x47542f,{roughness:.6}),rosso_=M(0xb3261e);
+function arma3d(k){
+  const g=new THREE.Group(),box=(w,h,d,m,y,z)=>scatola(w,h,d,m,0,y,z,g),tubo=(r,l,m,y,z)=>cil(r,r,l,m,0,y,z,g).rotation.x=Math.PI/2;
+  if(k==='pistola'){box(.05,.07,.24,metallo_,.05,-.09);box(.045,.13,.07,metallo_,-.03,.01)}
+  else if(k==='fucile'){box(.06,.1,.44,metallo_,.05,-.1);tubo(.018,.36,metallo_,.07,-.48);box(.05,.2,.09,metallo_,-.08,-.14);box(.055,.11,.24,legnoA,.02,.22);box(.045,.12,.06,legnoA,-.04,.03)}
+  else{tubo(.085,1,verde_,.12,-.12);tubo(.1,.14,metallo_,.12,-.62);const p=cil(.001,.08,.2,rosso_,0,.12,-.76,g);p.rotation.x=-Math.PI/2;box(.05,.14,.07,metallo_,-.02,-.02)}
+  return g}
+const inMano={};for(const k in FUOCO){inMano[k]=arma3d(k);inMano[k].visible=false;inMano[k].rotation.order='YXZ';scena.add(inMano[k])}
+
+let mira=0,premuto=false,ultimoReato=0;
+const destra=V();
+const anima0=anima;anima=(c,dt,vel,attacco,para,modo,fase)=>{
+  anima0(c,dt,vel,attacco,para,modo,fase);if(c!==P||modo||scena3)return;
+  if(armato()){const su=mira>0;if(!su&&dati.impugnata==='pistola')return;
+    if(dati.impugnata==='razzo'){braccio(c,'Right',[.35,-.25,-.7],[-.25,.7,-.5]);braccio(c,'Left',[-.2,-.5,-.75],[.55,.25,-.8])}
+    else{braccio(c,'Right',su?[.25,-.3,-1]:[.3,-.85,-.4],su?[-.15,.05,-1]:[-.35,-.15,-1]);braccio(c,'Left',su?[-.1,-.35,-1]:[-.2,-.8,-.55],su?[.45,.05,-1]:[.55,-.1,-.85])}
+  }else if(attacco>0){   // pugni: sinistro, destro, poi il gancio
+    const t=Math.sin(Math.PI*clamp(1-attacco/.35,0,1)),s=c.stile===1?'Left':'Right',x=c.stile===1?-1:1,altro=x>0?'Left':'Right';
+    braccio(c,altro,[-x*.35,-.7,-.5],[x*.2,.7,-.6]);
+    if(c.stile===2)braccio(c,s,[x*(.9-.5*t),-.1,-.3-.7*t],[-x*(.2+.8*t),.1,-.6]);
+    else braccio(c,s,[x*.35*(1-t),-.6+.6*t,-.4-.6*t],[-x*.2*(1-t),.7*(1-t),-.5-.5*t]);
+  }else if(eroe.sguainata>0&&vel<.5){braccio(c,'Right',[.35,-.75,-.45],[-.25,.75,-.55]);braccio(c,'Left',[-.35,-.75,-.45],[.25,.75,-.55])}
+  else return;
+  imita(c)};
+
+// ---------- le armi per terra: girano e brillano ----------
+const alone=new THREE.MeshBasicMaterial({color:0x7fe0ff,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending});
+const terra=[];
+function posa(k,x,z,fisso){const p=V(x,0,z);urti(p,.6);const g=new THREE.Group(),m=arma3d(k);m.scale.setScalar(1.8);g.add(m);
+  const an=new THREE.Mesh(new THREE.TorusGeometry(.6,.05,8,28),alone);an.rotation.x=Math.PI/2;an.position.y=-.75;g.add(an);g.position.set(p.x,1,p.z);scena.add(g);
+  const o={k,p,g,m,fisso,torna:0};terra.push(o);return o}
+function prendi(o){const a=FUOCO[o.k];dati.colpi[o.k]=Math.min(a.colpi*5,colpi(o.k)+a.colpi);scegli(o.k);tono(520,.1,'square',.12,900);dici(`${a.n}  +${a.colpi}`,1.6);
+  if(o.fisso){o.torna=performance.now()+45000;o.g.visible=false}else{scena.remove(o.g);terra.splice(terra.indexOf(o),1)}}
+// la polizia stesa lascia la pistola (o il fucile, dalle 3 stelle)
+const abbatti0=abbatti;abbatti=g=>{abbatti0(g);if(g.polizia&&Math.random()<.5)posa(Math.random()<.35?'fucile':'pistola',g.p.x+.8,g.p.z+.8)};
+
+// ---------- cambio arma ----------
+const ico={pugni:'<path d="M11 31V18a4 4 0 0 1 8 0a4 4 0 0 1 8 0a4 4 0 0 1 8 0a4 4 0 0 1 4 3v9c0 6-5 10-12 10H21c-6 0-10-3-10-9z"/>',
+  pistola:'<path d="M6 13h36v10H24l-3 6h-4l-3 12H6l4-18H6z"/>',fucile:'<path d="M2 20h30v-4h6v4h8v5H30l-2 12h-7l2-12h-6l-6 8H2l4-9z"/>',
+  razzo:'<path d="M4 18h28l12 6-12 6H4z M16 30l-2 11h7l3-11"/>'};
+const svg=k=>`<svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">${ico[k]}</svg>`;
+const pugno0=ICONE.pugno;
+const st=document.createElement('style');st.textContent=`#bK{display:none!important}
+#arma{position:fixed;right:180px;top:calc(8px + env(safe-area-inset-top));z-index:2;width:84px;min-height:56px;border:3px solid #000;border-radius:12px;background:#0009;color:#fff;font:800 14px system-ui;padding:2px;display:flex;flex-direction:column;align-items:center}
+#arma svg{width:44px;height:34px}body.film #arma,body.menu #arma{display:none}#velo:not([hidden])~#arma{display:none}`;document.head.append(st);
+const tasto=document.createElement('button');tasto.id='arma';tasto.setAttribute('aria-label','Cambia arma');document.body.append(tasto);
+let mostrata='';
+function disegna(){const v=$('vita').getBoundingClientRect();if(v.width)tasto.style.right=(innerWidth-v.left+8)+'px';
+  const k=armato()?dati.impugnata:'pugni',testo=k+colpi(k);if(testo===mostrata)return;mostrata=testo;
+  tasto.innerHTML=svg(k)+`<span>${k==='pugni'?'Pugni':colpi(k)}</span>`;ICONE.pugno=armato()?svg(k):pugno0;delete $('bA').dataset.i}
+function scegli(k){dati.impugnata=k;premuto=false;conserva();disegna()}
+function cambiaArma(passo=1){if(!attivo||scena3)return;let i=ORDINE.indexOf(armato()?dati.impugnata:'pugni');
+  do i=(i+passo+ORDINE.length)%ORDINE.length;while(i&&!colpi(ORDINE[i]));scegli(ORDINE[i])}
+tasto.addEventListener('pointerdown',e=>{e.preventDefault();cambiaArma()});
+coltello=()=>cambiaArma();   // il vecchio tasto dei sassi (Q) ora cambia arma
+addEventListener('wheel',e=>{if(attivo&&PC)cambiaArma(Math.sign(e.deltaY))},{passive:true});
+
+// ---------- sparo ----------
+function bersaglio(portata){   // aggancio automatico come su GTA: prima chi ti dà la caccia, poi il più in linea
+  const fx=-Math.sin(yaw),fz=-Math.cos(yaw);let meglio=null,voto=0;
+  const prova=(q,premio,cono)=>{const dx=q.p.x-eroe.p.x,dz=q.p.z-eroe.p.z,d=Math.hypot(dx,dz);if(d>portata||d<.3)return;const c=(dx*fx+dz*fz)/d,v=c-d*.01+premio;
+    if(c>cono&&v>voto&&vede(eroe.p,q.p)){voto=v;meglio=q}};
+  for(const q of guardie)if(!q.morto&&q.c.g.visible)prova(q,q.caccia?1.2:.4,.35);
+  if(!meglio)for(const q of gente)if(q.c.g.visible&&!(q.ko>0))prova(q,0,.94);
+  return meglio}
+function crimine(){const t=performance.now();if(t-ultimoReato>4000){ultimoReato=t;reato(1)}}
+function colpito(g,danno){
+  if(guardie.includes(g)){if(g.morto)return;g.vita-=danno;g.caccia=true;g.colpito=.25;scintille(petto(g),matSangue,6);if(g.vita<=0)abbatti(g);else crimine()}
+  else{const dx=g.p.x-eroe.p.x,dz=g.p.z-eroe.p.z,l=Math.hypot(dx,dz)||1;g.ko=3;g.derubato=true;g.allerta=30;g.p.x+=dx/l*.5;g.p.z+=dz/l*.5;urti(g.p,.4,.1);crimine()}}
+const lampo=new THREE.Mesh(new THREE.SphereGeometry(.09,8,8),new THREE.MeshBasicMaterial({color:0xffe27a}));lampo.visible=false;scena.add(lampo);
+const scie=[],razzi=[],botti=[],matTiro=new THREE.LineBasicMaterial({color:0xffe9a0,transparent:true,opacity:.8});
+function scoppio(p){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),new THREE.MeshBasicMaterial({color:0xffa020,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));m.position.copy(p);scena.add(m);botti.push({m,t:0});
+  scintille(p,matScintilla,30);scossa=.6;tono(70,.6,'sawtooth',.45,30);fruscio(.5,.6,600);crimine();
+  for(const g of[...guardie,...gente])if(Math.hypot(g.p.x-p.x,g.p.z-p.z)<6&&Math.abs(g.p.y-p.y)<3)colpito(g,FUOCO.razzo.danno);
+  const d=eroe.p.distanceTo(p);if(d<4)eroe.vita-=(4-d)*12}
+function spara(){
+  if(!attivo||scena3||eroe.appeso||eroe.mossa||eroe.cavallo||panorama>0||eroe.cd>0||!armato())return;
+  const k=dati.impugnata,a=FUOCO[k],g=bersaglio(a.portata);
+  eroe.dir=g?Math.atan2(-(g.p.x-eroe.p.x),-(g.p.z-eroe.p.z)):yaw;eroe.cd=a.cd;eroe.sguainata=3;mira=1.4;dati.colpi[k]--;
+  const da=V(eroe.p.x-Math.sin(eroe.dir)*.8,eroe.p.y+1.4,eroe.p.z-Math.cos(eroe.dir)*.8);
+  const a_=g?petto(g):V(da.x-Math.sin(eroe.dir)*a.portata,da.y,da.z-Math.cos(eroe.dir)*a.portata);
+  if(k==='razzo'){const m=cil(.07,.07,.5,rosso_,da.x,da.y+.15,da.z,scena);m.lookAt(a_);m.rotateX(Math.PI/2);razzi.push({m,v:a_.clone().sub(m.position).normalize().multiplyScalar(30),vita:2});fruscio(.4,.5,900)}
+  else{let fine=a_;if(!g)for(let i=1;i<=30;i++){const q=da.clone().lerp(a_,i/30);if(dentro(q.x,q.y,q.z)){fine=q;scintille(q,matScintilla,5);break}}
+    const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([da,fine]),matTiro);scena.add(l);scie.push({l,t:.05});
+    lampo.position.copy(da);lampo.visible=true;tono(k==='fucile'?190:240,.07,'square',.22,60);fruscio(.08,.5,1800);if(g)colpito(g,a.danno);else if(Math.random()<.2)crimine()}
+  if(!colpi(k))dici('Colpi finiti',1.5);conserva();disegna()}
+
+// col mitra o la pistola il tasto di attacco spara; con l'auto o la bottega accanto fa la cosa di sempre
+const attacca0=attacca;attacca=()=>{if(armato()&&!eroe.cavallo&&!cavalloVicino()&&!alBanco()&&!vicina())return spara();attacca0()};
+const grilletto=v=>{premuto=v};
+$('bA').addEventListener('pointerdown',()=>grilletto(true));for(const t of['pointerup','pointercancel','pointerleave'])$('bA').addEventListener(t,()=>grilletto(false));
+addEventListener('mousedown',e=>{if(e.button===0&&e.target.id==='c')grilletto(true)});addEventListener('mouseup',()=>grilletto(false));
+
+const passo0=passoGioco;passoGioco=function(dt){
+  passo0(dt);mira=Math.max(0,mira-dt);if(mira<1.35)lampo.visible=false;P.lama.visible=false;disegna();
+  const ora_=performance.now();
+  for(const o of terra){if(o.torna&&ora_>o.torna){o.torna=0;o.g.visible=true}if(o.torna)continue;o.m.rotation.y+=dt*2;o.g.position.y=1+Math.sin(ora_/300)*.1;
+    if(!eroe.cavallo&&Math.hypot(o.p.x-eroe.p.x,o.p.z-eroe.p.z)<1.3&&eroe.p.y<2){prendi(o);break}}
+  if((premuto||tasti.KeyJ)&&FUOCO[dati.impugnata]?.raffica)attacca();
+  const k=armato()&&!eroe.cavallo&&!eroe.appeso&&P.g.visible?dati.impugnata:null;
+  for(const n in inMano)inMano[n].visible=n===k;
+  if(k){const m=inMano[k];P.g.updateMatrixWorld(true);P.osso.RightHand.getWorldPosition(destra);m.position.copy(destra);m.rotation.set(mira>0||k!=='pistola'?0:-1.3,P.g.rotation.y,0);}
+  if(armato()){const a=$('azione');if(a.textContent==='Clic 👊')a.textContent='Clic: spara'}
+  for(let i=scie.length;i--;)if((scie[i].t-=dt)<0){scena.remove(scie[i].l);scie[i].l.geometry.dispose();scie.splice(i,1)}
+  for(let i=razzi.length;i--;){const r=razzi[i];r.vita-=dt;r.m.position.addScaledVector(r.v,dt);const p=r.m.position;scintille(p,matScintilla,1);
+    if(r.vita<0||p.y<.2||dentro(p.x,p.y,p.z)||guardie.some(g=>!g.morto&&p.distanceTo(petto(g))<1.2)||gente.some(g=>p.distanceTo(petto(g))<1)){scoppio(p.clone());scena.remove(r.m);razzi.splice(i,1)}}
+  for(let i=botti.length;i--;){const b=botti[i];b.t+=dt;b.m.scale.setScalar(.5+b.t*12);b.m.material.opacity=Math.max(0,1-b.t*2.2);if(b.t>.45){scena.remove(b.m);b.m.geometry.dispose();b.m.material.dispose();botti.splice(i,1)}}
+};
+const inquadra0=inquadra;inquadra=dt=>{inquadra0(dt);if(armato()&&!eroe.cavallo)$('mirino').hidden=false};
+
+// l'officina diventa l'armeria: le armi si comprano lì (come all'Ammu-Nation)
+BOTTEGHE[1].nome='ARMERIA';BOTTEGHE[1].frasi=['Che ti serve, capo?','Pistole, fucili, lanciarazzi.','Si paga in contanti.'];
+const negozio0=negozio;negozio=reparto=>{const armeria=reparto==='ARMERIA'||reparto==='OFFICINA';negozio0(armeria?'OFFICINA':reparto);const L=$('lista');
+  for(const d of[...L.children])if(d.firstChild.firstChild.textContent==='Pugni')d.remove();
+  if(!armeria)return;$('ns').innerHTML=$('ns').innerHTML.replace('OFFICINA','ARMERIA');
+  for(const[k,prezzo]of[['razzo',200],['fucile',80],['pistola',30]]){const a=FUOCO[k],d=document.createElement('div');d.className='ogg';
+    d.innerHTML=`<div>${a.n}<small>+${a.colpi} colpi · ne hai ${colpi(k)}</small></div>`;const b=document.createElement('button');b.innerHTML=conMoneta(`${prezzo} ●`);b.disabled=dati.monete<prezzo;
+    b.onclick=()=>{dati.monete-=prezzo;dati.colpi[k]=colpi(k)+a.colpi;scegli(k);tono(880,.15,'triangle',.2);negozio(reparto)};d.append(b);L.prepend(d)}};
+const obiettivi0=obiettivi;obiettivi=(c,k)=>{obiettivi0(c,k);const n=APERTE.find(a=>a.nome==='ARMERIA');if(n){c.fillStyle='#ff3b30';c.fillRect(n.x-3*k,n.z-3*k,6*k,6*k);c.fillStyle='#fff';c.fillRect(n.x-k,n.z-2.4*k,2*k,4.8*k);c.fillRect(n.x-2.4*k,n.z-k,4.8*k,2*k)}};
+
+// in auto non ti picchiano da fuori: ti tirano fuori, come su GTA
+let presa=0;
+const colpisce0=colpisce;colpisce=(g,d,dy)=>{if(!eroe.cavallo)colpisce0(g,d,dy)};
+const passoAuto=passoGioco;passoGioco=function(dt){passoAuto(dt);const h=eroe.cavallo;
+  const g=h&&Math.hypot(eroe.v.x,eroe.v.z)<3&&guardie.find(q=>!q.morto&&!(q.stordito>0)&&q.caccia&&q.p.distanceTo(eroe.p)<3.4);
+  if(!g){presa=0;return}if((presa+=dt)<.6)return;presa=0;scendi();
+  const dx=eroe.p.x-g.p.x,dz=eroe.p.z-g.p.z,l=Math.hypot(dx,dz)||1;eroe.p.x+=dx/l*.8;eroe.p.z+=dz/l*.8;urti(eroe.p,.42);g.cd=1.2;scossa=.35;suonoColpo('carne');dici('Ti hanno tirato fuori dalla macchina!',2.5)};
+
+disegna();
+$('aiuto').textContent=$('aiuto').textContent.replace('Q sasso','Q / rotella cambia arma');
+window.__armi={FUOCO,terra,spara,cambiaArma,dati};
 }
 /* ---------- gioca con amici: una stanza da 4, collegata telefono-telefono (PeerJS) ---------- */
 {
