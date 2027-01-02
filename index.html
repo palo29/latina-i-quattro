@@ -3259,8 +3259,8 @@ const cielo_=tela(1024,512,g=>{const s=g.createLinearGradient(0,0,0,512);[[0,'#3
 // la cupola del cielo nasce dopo: appena compare la si sostituisce (sulla luna resta nascosta)
 const cielo=()=>{if(!bestie.cupola||!bestie.cupola.visible)return;
 bestie.cupola.visible=false;scena.background=cielo_;
-scena.fog.color.set(0xc4d4e4);scena.fog.density=PC?.0055:.007;renderer.toneMappingExposure=.8;
-sole.color.set(0xfff0dc);sole.intensity=PC?1.9:1.6;luceCielo.color.set(0xcdddf2);};
+scena.fog.color.set(0xd9c9b6);scena.fog.density=PC?.0055:.007;renderer.toneMappingExposure=.86;
+sole.color.set(0xffc58a);sole.intensity=PC?2.6:2.35;luceCielo.color.set(0xb7cdf0);luceCielo.intensity=.78;};
 cielo();setInterval(cielo,300);
 const s=document.createElement('style');s.textContent=`
 
@@ -3338,6 +3338,115 @@ persona=(...a)=>{const c=persona0(...a);if(a[2]!=='gabriele')return c;
     if(k0<0)return;const o=c.orecchino=new THREE.Mesh(new THREE.OctahedronGeometry(h*.0045),brillo);o.position.set(m+h*.002,y,P_.getZ(k0));
     o.frustumCulled=false;o.matrixAutoUpdate=false;o.updateMatrix();o.matrix.premultiply(x.bindMatrix).premultiply(x.skeleton.boneInverses[i]);x.skeleton.bones[i].add(o)});
   return c};
+}
+/* ---------- materiali veri: sampietrini, intonaco e pietra proiettati sul mondo; luce calda ---------- */
+{
+const car=new THREE.TextureLoader(gestore),uni={};
+const tx=n=>{const t=car.load(n+'.jpg');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t};
+uni.uSasso={value:tx('strada_d')};uni.uInto={value:tx('intonaco_d')};uni.uMuro={value:tx('muro_d')};
+const CODICE={
+  // terra: sampietrini grandi come quelli veri (il muschio si spegne verso il grigio)
+  sasso:`vec3 d=texture2D(uSasso,vP3.xz/3.2).rgb;float g=dot(d,vec3(.3,.6,.1));d=mix(vec3(g),d,.45);diffuseColor.rgb*=pow(d/.46,vec3(1.5));`,
+  asfalto:`float g=texture2D(uInto,vP3.xz/2.3).r*texture2D(uInto,vP3.xz/11.).r;diffuseColor.rgb*=pow(g/.38,1.9);`,
+  // muri: intonaco macchiato e, in basso, lo zoccolo di pietra
+  muro:`vec3 an=abs(vN3);if(an.y<.6){vec2 q=an.x>an.z?vP3.zy:vP3.xy;float m=texture2D(uInto,q/3.5).r*texture2D(uInto,q/13.+.37).r;diffuseColor.rgb*=clamp(pow(m/.38,2.2),.6,1.35);
+    if(vP3.y<1.25){vec3 s=texture2D(uMuro,q/2.6).rgb;diffuseColor.rgb=vec3(.23,.2,.17)*pow(s/.45,vec3(1.6));}
+    diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,2.6,vP3.y));}`};
+function veste(m,tipo){
+  if(!m||m.userData.veste)return;m.userData.veste=tipo;if(tipo==='sasso'){m.map=null;m.color.set(0x9c9488).convertSRGBToLinear()}
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,uni);
+    s.vertexShader='varying vec3 vP3;varying vec3 vN3;\n'+s.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvP3=(modelMatrix*vec4(transformed,1.)).xyz;vN3=normalize(mat3(modelMatrix)*objectNormal);');
+    s.fragmentShader='uniform sampler2D uSasso,uInto,uMuro;varying vec3 vP3;varying vec3 vN3;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{'+CODICE[tipo]+'}')};
+  m.customProgramCacheKey=()=>'veste-'+tipo;m.needsUpdate=true}
+const prova=setInterval(()=>{if(!pezziCitta.length)return;clearInterval(prova);
+  veste(marciapiede,'sasso');veste(cemento,'sasso');veste(erbaSecca,'sasso');veste(asfalto,'asfalto');
+  for(const p of pezziCitta){const m=p.material;if(!m.isMeshStandardMaterial||m.transparent||m.metalness>=.3||m.emissive.getHex()!==0||m.vertexColors)continue;
+    p.geometry.computeBoundingBox();const verde=m.color.g>m.color.r*1.15&&m.color.g>m.color.b,alto=p.geometry.boundingBox.max.y>5;
+    if(!verde&&(!m.map||alto))veste(m,'muro')}},250);
+}
+/* ---------- gioca con amici: una stanza da 4, collegata telefono-telefono (PeerJS) ---------- */
+{
+const PRE='latina4-',num=v=>Number.isFinite(v)?v:0,trio=v=>[0,1,2].map(i=>num(v&&v[i]));
+let peer=null,host=false,su=null,codice='',ultimo=null,arrivato=false,sentito=0;
+const amici=new Map(),conn=new Map();   // amici: posto del personaggio -> figura; conn (solo chi crea): collegamento -> personaggio
+const anima0=anima;anima=(c,...a)=>{if(c===P)ultimo=a;return anima0(c,...a)};
+const cavallo0=cavallo;cavallo=(x,z,dir,tipo,manto)=>{const h=cavallo0(x,z,dir,tipo,manto);h.manto=manto;return h};
+const alleato0=aggiornaAlleato;aggiornaAlleato=(a,dt)=>{if(amici.has(a.idx))a.dato=true;alleato0(a,dt);if(amici.has(a.idx))a.c.g.visible=false};
+const cambia0=cambia;cambia=n=>amici.has(n)?dici(`${QUATTRO[n].nome} lo sta usando un amico`,2):cambia0(n);
+window.__latina_multi={amici,get codice(){return codice}};
+
+const stile=document.createElement('style');stile.textContent=`#stanza{position:fixed;inset:0;z-index:30;background:#000c;display:flex;align-items:center;justify-content:center;padding:12px}
+#stanza[hidden]{display:none}#stanza>div{display:flex;flex-direction:column;gap:10px;width:min(340px,100%);max-height:100%;overflow:auto;background:#15161c;color:#fff;border-radius:16px;padding:16px;font:600 15px system-ui;text-align:center}
+#stanza button,#stanza input{font:700 17px system-ui;border:0;border-radius:12px;padding:12px;min-height:46px}#stanza button{background:#3fa7ff;color:#fff}#stanza .no{background:#444}
+#stanza input{text-align:center;text-transform:uppercase;letter-spacing:4px}#stanza b{font-size:30px;letter-spacing:6px}`;document.head.append(stile);
+const box=document.createElement('div');box.id='stanza';box.hidden=true;
+box.innerHTML='<div><div id="sstato"></div><button id="screa">Crea stanza</button><input id="scod" maxlength="5" placeholder="CODICE" autocomplete="off" aria-label="Codice della stanza"><button id="sentra">Entra</button><button id="sesci" class="no">Esci dalla stanza</button><button id="schiudi" class="no">Chiudi</button></div>';
+$('velo').append(box);
+const apri=document.createElement('button');apri.id='vm';apri.className='alt';apri.textContent='Gioca con amici';$('velo').append(apri);
+for(const t of['keydown','keyup','pointerdown','click'])box.addEventListener(t,e=>e.stopPropagation());
+
+let avviso='';
+function mostra(testo){if(testo!==undefined)avviso=testo;const dentro=!!peer;
+  for(const id of['screa','scod','sentra'])$(id).hidden=dentro;$('sesci').hidden=!dentro;
+  const chi=[QUATTRO[chiSono].nome+' (tu)',...[...amici.keys()].map(n=>QUATTRO[n].nome)];
+  $('sstato').innerHTML=dentro&&codice?`Codice stanza<br><b>${codice}</b><br>${chi.join(' · ')}<br>${avviso}`:avviso||'Fino a 4 amici, ognuno col suo personaggio. Le missioni restano di ciascuno.'}
+apri.addEventListener('click',()=>{box.hidden=false;mostra()});
+$('schiudi').addEventListener('click',()=>box.hidden=true);
+
+const libreria=()=>window.Peer?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='peerjs.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});
+function via(n){const a=amici.get(n);if(!a)return;scena.remove(a.c.g);if(a.auto)scena.remove(a.auto.g);amici.delete(n)}
+function esci(testo=''){const p=peer;peer=su=null;codice='';host=arrivato=false;conn.clear();for(const n of[...amici.keys()])via(n);if(p)p.destroy();mostra(testo)}
+$('sesci').addEventListener('click',()=>esci('Sei uscito dalla stanza.'));
+
+// quello che arriva dagli altri si controlla sempre
+function ricevi(n,s){
+  if(!Number.isInteger(n)||n<0||n>3||n===chiSono||!s)return;let a=amici.get(n);
+  if(!a){const q=QUATTRO[n],c=persona(0x222222,0x101014,q.id);addosso(c,q);c.lama.visible=false;const t=fumetto(q.nome);t.position.set(0,2.2,0);t.scale.multiplyScalar(.6);c.g.add(t);
+    c.g.position.fromArray(trio(s.p));a={c,auto:null,s:null,quando:0};amici.set(n,a);dici(`${q.nome} è entrato`,2);if(!box.hidden)mostra()}
+  const h=s.h&&{p:trio(s.h.p),d:num(s.h.d),tipo:typeof s.h.tipo==='string'?s.h.tipo.slice(0,12):undefined,manto:num(s.h.manto)||undefined};
+  a.s={p:trio(s.p),r:trio(s.r),a:[num(s.a&&s.a[0]),num(s.a&&s.a[1]),!!(s.a&&s.a[2]),typeof(s.a&&s.a[3])==='string'?s.a[3].slice(0,16):'',num(s.a&&s.a[4])],h};a.quando=performance.now()}
+function mio(){if(!P)return null;const h=eroe.cavallo;return{p:eroe.p.toArray(),r:[P.g.rotation.x,P.g.rotation.y,P.g.rotation.z],a:ultimo||[0,0,false,'',0],h:h&&{p:h.p.toArray(),d:h.dir,tipo:h.tipo,manto:h.manto}}}
+function prendi(n){if(n===chiSono)return;chiSono=n;vesti();creaAlleati();if(ora().insieme)compagni();aggiornaIcone()}
+
+function collega(c){   // lato di chi crea la stanza
+  c.on('data',m=>{if(!m||!peer)return;
+    if(m.t==='ciao'){if(conn.has(c))return;const presi=new Set([chiSono,...conn.values()]);if(conn.size>=3){c.send({t:'piena'});return setTimeout(()=>c.close(),500)}
+      const n=!presi.has(m.n)&&QUATTRO[m.n]?m.n:[0,1,2,3].find(i=>!presi.has(i));conn.set(c,n);c.send({t:'sei',n,vicino:P.g.position.toArray()})}
+    else if(m.t==='s'&&conn.has(c))ricevi(conn.get(c),m.s)});
+  const fine=()=>{if(conn.has(c)){via(conn.get(c));conn.delete(c);if(!box.hidden)mostra()}};c.on('close',fine);c.on('error',fine);c.fine=fine}
+
+async function entra(crea){
+  if(peer)return;const cod=crea?Array.from(crypto.getRandomValues(new Uint8Array(5)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join(''):$('scod').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{5}$/.test(cod))return mostra('Il codice è di 5 lettere o numeri.');
+  if(!P)return mostra('Aspetta che il gioco finisca di caricare.');
+  mostra('Collego...');try{await libreria()}catch(e){return mostra('Non riesco a caricare il collegamento. Riprova.')}
+  if(peer)return;host=crea;codice=cod;const p=peer=crea?new Peer(PRE+cod,window.PEER_OPTS):new Peer(window.PEER_OPTS);
+  p.on('error',e=>{if(peer===p)esci(e.type==='peer-unavailable'?'Stanza non trovata: controlla il codice.':'Collegamento non riuscito. Riprova.')});
+  p.on('disconnected',()=>{if(peer===p&&!p.destroyed)p.reconnect()});
+  if(crea){p.on('open',()=>mostra('Dai il codice ai tuoi amici.'));p.on('connection',collega);return}
+  p.on('open',()=>{const c=su=p.connect(PRE+cod,{reliable:false});c.on('open',()=>c.send({t:'ciao',n:chiSono}));
+    c.on('data',m=>{if(!m||peer!==p)return;
+      if(m.t==='piena')return esci('Stanza piena: siete già in quattro.');
+      if(m.t==='sei'&&QUATTRO[m.n]){prendi(m.n);const[x,,z]=trio(m.vicino);if(eroe.cavallo)scendi();eroe.p.set(x+1.5,0,z+1.5);urti(eroe.p,.42);eroe.v.set(0,0,0);scatta=true;arrivato=true;sentito=performance.now();mostra('Sei dentro!')}
+      if(m.t==='tutti'&&arrivato&&Array.isArray(m.l)){sentito=performance.now();const visti=new Set();for(const[n,s]of m.l.slice(0,4)){visti.add(n);ricevi(n,s)}for(const n of[...amici.keys()])if(!visti.has(n))via(n)}});
+    c.on('close',()=>{if(peer===p)esci('La stanza è stata chiusa.')})});
+}
+$('screa').addEventListener('click',()=>entra(true));$('sentra').addEventListener('click',()=>entra(false));
+
+setInterval(()=>{if(!peer)return;const s=mio();if(!s)return;
+  if(!host){if(arrivato&&performance.now()-sentito>15000)return esci('Collegamento con la stanza perso.');if(su&&su.open&&arrivato)su.send({t:'s',s});return}
+  const t=performance.now();for(const[c,n]of conn){const a=amici.get(n);if(a&&t-a.quando>10000)c.fine()}
+  const l=[[chiSono,s],...[...amici].filter(([,a])=>a.s).map(([n,a])=>[n,a.s])];
+  for(const c of conn.keys())if(c.open)c.send({t:'tutti',l})},66);
+
+let prima=performance.now();
+(function muovi(t){const dt=Math.min(.05,Math.max(0,(t-prima)/1000));prima=t;
+  for(const a of amici.values()){const s=a.s;if(!s)continue;const g=a.c.g,k=Math.min(1,dt*12);
+    if(Math.hypot(s.p[0]-g.position.x,s.p[2]-g.position.z)>8)g.position.fromArray(s.p);else g.position.set(g.position.x+(s.p[0]-g.position.x)*k,g.position.y+(s.p[1]-g.position.y)*k,g.position.z+(s.p[2]-g.position.z)*k);
+    g.rotation.set(...s.r);g.visible=!s.h;anima0(a.c,dt,...s.a);
+    if(s.h){const chiave=s.h.tipo+':'+s.h.manto;if(!a.auto||a.auto.chiave!==chiave){if(a.auto)scena.remove(a.auto.g);const{g:m}=macchina(s.h.manto??0x8a1f22,s.h.tipo);a.auto={g:m,chiave};scena.add(m);m.position.fromArray(s.h.p)}
+      a.auto.g.visible=true;a.auto.g.position.lerp(new THREE.Vector3(...s.h.p),k);a.auto.g.rotation.y=s.h.d}else if(a.auto)a.auto.g.visible=false}
+  requestAnimationFrame(muovi)})(prima);
 }
 /* ---------- avvio ---------- */
 function avvio(d){
